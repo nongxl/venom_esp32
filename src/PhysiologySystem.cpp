@@ -143,9 +143,10 @@ void PhysiologySystem::update(float dt, float imu_shake, bool is_upside_down, bo
         stress = std::min(1.0f, stress + imu_shake * dt * 1.5f);
     }
 
-    // 设备倒置时产生额外不安
+    // 设备倒置时产生额外不安并消耗抗重力维持能量
     if (is_upside_down) {
         stress = std::min(1.0f, stress + dt * 0.15f);
+        consumeEnergy(dt * 0.012f);
     }
 
     updateInternalDynamics(dt);

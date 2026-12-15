@@ -1457,15 +1457,25 @@ void CreatureAI::update(float dt, SkeletonSystem &skeleton, MetaballSystem &meta
         time_since_last_action = 0.0f;
     }
 
-    // 用端侧小模型输出的连续动作参数调制物理运动意图
+    // 用端侧小模型输出的连续动作参数调制物理运动意图，并挂钩动态能量消耗
     const VenomStudentOutput &stu = student_net.getLastOutput();
     if (stu.valid) {
         MotorIntent &mi = const_cast<MotorIntent&>(neural_core.getMotorIntent());
         float blend = std::min(1.0f, dt * 3.0f);
-        mi.movement_speed      += (stu.action_params[VENOM_PARAM_SPEED] * 1.8f - mi.movement_speed) * blend;
+        float stu_speed = stu.action_params[VENOM_PARAM_SPEED];
+        mi.movement_speed      += (stu_speed * 1.8f - mi.movement_speed) * blend;
         mi.spring_stiffness_mod += ((0.7f + stu.action_params[VENOM_PARAM_TENSION] * 0.8f) - mi.spring_stiffness_mod) * blend;
         mi.eye_attention       += (stu.action_params[VENOM_PARAM_EYE_FOCUS] - mi.eye_attention) * blend;
         mi.instability         += (stu.action_params[VENOM_PARAM_SURFACE_INSTABILITY] - mi.instability) * blend;
+
+        // 高 speed 运动施加额外体力消耗与疲劳累积
+        if (stu_speed > 0.30f && !isSleeping()) {
+            float speed_excess = stu_speed - 0.30f; // 0.0 ~ 0.70
+            physiology.consumeEnergy(dt * 0.025f * speed_excess);
+            DriveState &dr = neural_core.getMutableDrives();
+            dr.energy  = std::max(0.05f, dr.energy - dt * 0.020f * speed_excess);
+            dr.fatigue = std::min(1.0f, dr.fatigue + dt * 0.025f * speed_excess);
+        }
     }
 
     // 突发高威胁紧急避险抢占 (Emergency Escape Preemption)
@@ -1481,6 +1491,11 @@ void CreatureAI::update(float dt, SkeletonSystem &skeleton, MetaballSystem &meta
 
     float hx, hy;
     skeleton.getHeadPos(hx, hy);
+
+    // 长期贴在天花板维持抗重力吸附消耗额外体力（深睡/倒挂休眠除外）
+    if (hy < 32.0f && current_state != STATE_SLEEP) {
+        physiology.consumeEnergy(dt * 0.014f);
+    }
 
     // 表达层视觉效果由 ExpressionLayer 独立渲染，不再劫持 AI 状态机转换
     // (原表达劫持会阻断 OBSERVE→CREEP/CRAWL 等正常状态转换，造成 OBSERVE↔EXPRESS 死循环)

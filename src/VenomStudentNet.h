@@ -1,0 +1,55 @@
+#pragma once
+#include <Arduino.h>
+#include "venom_model_weights.h"
+#include "config.h"
+
+struct VenomStudentOutput {
+    VenomEmotionalState emotion = VENOM_EMOTION_CALM;
+    VenomDesire desire          = VENOM_DESIRE_OBSERVE;
+    VenomBehavior behavior      = VENOM_BEHAVIOR_OBSERVE;
+    float action_params[VENOM_NUM_ACTION_PARAMS] = {
+        0.35f, // speed
+        0.25f, // tension
+        0.60f, // eye_focus
+        0.30f, // impulse_strength
+        0.05f, // surface_instability
+        0.50f, // social_openness
+        2.50f  // pause_duration (0..10s)
+    };
+    bool valid = false;
+};
+
+struct VenomStudentInput {
+    float energy           = 0.85f;
+    float stress           = 0.10f;
+    float curiosity        = 0.50f;
+    float comfort          = 0.80f;
+    float attachment       = 0.25f;
+    float fatigue          = 0.10f;
+    float boredom          = 0.00f;
+    float habituation      = 0.00f;
+    float microphone_level = 0.00f;
+    float imu_intensity    = 0.00f;
+    float device_stability = 1.00f;
+    float prey_detected    = 0.00f;
+    float music_beat_pulse = 0.00f;
+    bool  is_upside_down   = false;
+    float time_since_last_action_sec = 0.0f;
+
+    VenomBehavior prev_behavior = VENOM_BEHAVIOR_OBSERVE;
+    VenomEmotionalState prev_emotion = VENOM_EMOTION_CALM;
+    VenomRecentInteraction recent_interaction = VENOM_INTERACTION_NONE;
+};
+
+class VenomStudentNet {
+public:
+    bool runSelfTest();
+    const VenomStudentOutput& infer(const VenomStudentInput &input);
+    const VenomStudentOutput& getLastOutput() const { return last_output; }
+
+    static VenomBehavior mapStateToBehavior(int creature_state);
+    static VenomEmotionalState mapEmotionToModel(EmotionState emo, float attachment);
+
+private:
+    VenomStudentOutput last_output;
+};

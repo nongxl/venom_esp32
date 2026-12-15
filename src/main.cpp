@@ -66,6 +66,14 @@ enum HapticPattern {
     HAPTIC_LONG_PULSE    // 6. 长按配网温和长震 (85ms, PWM 115) - 开启 AP 热点
 };
 
+static inline void vibrWrite(uint32_t duty) {
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+    ledcWrite(VIBR_PIN, duty);
+#else
+    ledcWrite(VIBR_PWM_CHANNEL, duty);
+#endif
+}
+
 struct HapticController {
     HapticPattern pattern = HAPTIC_NONE;
     unsigned long start_ms = 0;
@@ -83,18 +91,18 @@ struct HapticController {
         switch (pattern) {
             case HAPTIC_TICK:
                 if (elapsed < 12) {
-                    ledcWrite(VIBR_PWM_CHANNEL, 55); // 细腻温和微触
+                    vibrWrite(55); // 细腻温和微触
                 } else {
-                    ledcWrite(VIBR_PWM_CHANNEL, 0);
+                    vibrWrite(0);
                     pattern = HAPTIC_NONE;
                 }
                 break;
 
             case HAPTIC_SLING:
                 if (elapsed < 18) {
-                    ledcWrite(VIBR_PWM_CHANNEL, 70); // 挥甩起飞
+                    vibrWrite(70); // 挥甩起飞
                 } else {
-                    ledcWrite(VIBR_PWM_CHANNEL, 0);
+                    vibrWrite(0);
                     pattern = HAPTIC_NONE;
                 }
                 break;
@@ -103,9 +111,9 @@ struct HapticController {
                 if (elapsed < 28) {
                     // 软泥拍扁渐弱触感 (100 -> 40)
                     uint8_t p = 100 - (elapsed * 60 / 28);
-                    ledcWrite(VIBR_PWM_CHANNEL, p);
+                    vibrWrite(p);
                 } else {
-                    ledcWrite(VIBR_PWM_CHANNEL, 0);
+                    vibrWrite(0);
                     pattern = HAPTIC_NONE;
                 }
                 break;
@@ -113,37 +121,37 @@ struct HapticController {
             case HAPTIC_JOLT_DOUBLE:
                 // 双脉冲生物心跳微颤 (0~14ms 震, 14~32ms 停, 32~48ms 震)
                 if (elapsed < 14) {
-                    ledcWrite(VIBR_PWM_CHANNEL, 80);
+                    vibrWrite(80);
                 } else if (elapsed < 32) {
-                    ledcWrite(VIBR_PWM_CHANNEL, 0);
+                    vibrWrite(0);
                 } else if (elapsed < 48) {
-                    ledcWrite(VIBR_PWM_CHANNEL, 65);
+                    vibrWrite(65);
                 } else {
-                    ledcWrite(VIBR_PWM_CHANNEL, 0);
+                    vibrWrite(0);
                     pattern = HAPTIC_NONE;
                 }
                 break;
 
             case HAPTIC_SWALLOW:
                 if (elapsed < 32) {
-                    ledcWrite(VIBR_PWM_CHANNEL, 75); // 吞咽柔和微震
+                    vibrWrite(75); // 吞咽柔和微震
                 } else {
-                    ledcWrite(VIBR_PWM_CHANNEL, 0);
+                    vibrWrite(0);
                     pattern = HAPTIC_NONE;
                 }
                 break;
 
             case HAPTIC_LONG_PULSE:
                 if (elapsed < 85) {
-                    ledcWrite(VIBR_PWM_CHANNEL, 115); // 温和长震，绝不震手手麻
+                    vibrWrite(115); // 温和长震，绝不震手手麻
                 } else {
-                    ledcWrite(VIBR_PWM_CHANNEL, 0);
+                    vibrWrite(0);
                     pattern = HAPTIC_NONE;
                 }
                 break;
 
             default:
-                ledcWrite(VIBR_PWM_CHANNEL, 0);
+                vibrWrite(0);
                 pattern = HAPTIC_NONE;
                 break;
         }
@@ -318,8 +326,12 @@ void setup() {
         bl_pin = -1;
     }
     if (bl_pin > 0) {
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+        ledcAttach(bl_pin, 4000, 9);
+#else
         ledcSetup(7, 4000, 9);
         ledcAttachPin(bl_pin, 7);
+#endif
     }
 
     M5.Display.setRotation(1);
@@ -332,9 +344,13 @@ void setup() {
     M5.Speaker.setVolume(SYSTEM_VOLUME);
 
     pinMode(VIBR_PIN, OUTPUT);
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+    ledcAttach(VIBR_PIN, VIBR_PWM_FREQ, VIBR_PWM_BITS);
+#else
     ledcSetup(VIBR_PWM_CHANNEL, VIBR_PWM_FREQ, VIBR_PWM_BITS);
     ledcAttachPin(VIBR_PIN, VIBR_PWM_CHANNEL);
-    ledcWrite(VIBR_PWM_CHANNEL, 0);
+#endif
+    vibrWrite(0);
 
     ConfigManager::instance().init();
 
@@ -670,16 +686,24 @@ void loop() {
         }
     }
 
-    // 5. LLM 意识系统超低频异步请求与意图更新 (清醒 7 分钟 / 睡眠 12 分钟超长间隔，彻底避免触发 API 控频)
+    // 5. LLM "母星"意识系统极低频异步共鸣 (清醒 30 分钟 / 睡眠 45 分钟，行为与情绪决策已完全交由本地小模型实时处理)
     bool is_sleeping = ai.isSleeping();
-    unsigned long llm_interval = is_sleeping ? 720000 : 420000; // 睡时 12 分钟，清醒时 7 分钟
+    unsigned long llm_interval = is_sleeping ? 2700000UL : 1800000UL; // 睡时 45 分钟，清醒时 30 分钟
     if (millis() - last_llm_request_ms >= llm_interval) {
         last_llm_request_ms = millis();
-        const char *stimulus = is_sleeping ? "klyntar_hivemind_communion" : ((total_g_shake > 0.4f) ? "shake" : "calm");
+        const VenomStudentOutput &stu_out = ai.getStudentNet().getLastOutput();
+        char local_summary[32];
+        if (stu_out.valid) {
+            snprintf(local_summary, sizeof(local_summary), "%s/%s",
+                     VENOM_EMOTION_NAMES[stu_out.emotion], VENOM_DESIRE_NAMES[stu_out.desire]);
+        } else {
+            strncpy(local_summary, is_sleeping ? "klyntar_dream" : "calm", sizeof(local_summary) - 1);
+            local_summary[sizeof(local_summary) - 1] = '\0';
+        }
         llm.requestConsciousnessUpdate(physiology.getEnergy(), physiology.getStress(),
                                        physiology.getCuriosity(), physiology.getComfort(),
                                        physiology.getAttachment(), ai.getStateName(),
-                                       stimulus, is_sleeping);
+                                       local_summary, is_sleeping);
     }
 
     ConsciousnessStateV3 v3_state = llm.getLatestState();

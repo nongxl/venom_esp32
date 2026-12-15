@@ -11,6 +11,7 @@
 #include "PreyBugSystem.h"
 #include "FluidSymbolSystem.h"
 #include "NeuralDrive.h"
+#include "VenomStudentNet.h"
 
 enum CreatureState {
     STATE_IDLE = 0,
@@ -114,10 +115,16 @@ public:
     const NeuralDrive& getNeuralCore() const { return neural_core; }
     NeuralDrive& getNeuralCore() { return neural_core; }
     const MotorIntent& getMotorIntent() const { return neural_core.getMotorIntent(); }
+    const VenomStudentNet& getStudentNet() const { return student_net; }
 
 private:
     NeuralDrive neural_core;
+    VenomStudentNet student_net;
     PerceptionSignals current_perception;
+    VenomRecentInteraction recent_interaction = VENOM_INTERACTION_NONE;
+    float recent_interaction_timer = 0.0f;
+    float time_since_last_action = 0.0f;
+    float last_imu_intensity = 0.0f;
     CreatureState current_state = STATE_IDLE;
     CreatureState last_state = STATE_IDLE;
     CreatureState pending_state = STATE_IDLE;
@@ -184,6 +191,8 @@ private:
 
     CreatureState decideNextState(CreatureState from_state, float hx, float hy, const PhysiologySystem &physiology);
     CreatureState resolveBehaviorToSkill(NeuralBehaviorType beh, CreatureState from_state, float hx, float hy, const PhysiologySystem &physiology);
+    CreatureState resolveStudentBehaviorToSkill(VenomBehavior beh, CreatureState from_state, float hx, float hy, const PhysiologySystem &physiology);
+    void runStudentInference(const PhysiologySystem &physiology);
     void enterState(CreatureState new_state, TentacleRenderer *tentacles = nullptr, SkeletonSystem *skeleton = nullptr, float hx = 120.0f, float hy = 100.0f);
     void enterHesitation(CreatureState target_state, float delay_sec);
     void updateOrganicBreathing(float dt, const PhysiologySystem &physiology, const ExpressionLayer &expression);

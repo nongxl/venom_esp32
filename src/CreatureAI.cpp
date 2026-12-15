@@ -5,6 +5,7 @@ CreatureAI::CreatureAI() {}
 
 void CreatureAI::init() {
     neural_core.init();
+    student_net.runSelfTest();
     enterState(STATE_OBSERVE);
     state_duration = 1.2f; // 开机短暂观察 1.2s 即刻精神饱满出发探索自娱自乐！
 }
@@ -132,10 +133,80 @@ CreatureState CreatureAI::resolveBehaviorToSkill(NeuralBehaviorType beh, Creatur
     }
 }
 
+CreatureState CreatureAI::resolveStudentBehaviorToSkill(VenomBehavior beh, CreatureState from_state, float hx, float hy, const PhysiologySystem &physiology) {
+    float energy = physiology.getEnergy();
+    bool near_ceiling = (hy < 45.0f);
+    bool is_vertical = (std::abs(last_imu_gx) > 3.0f || std::abs(last_imu_gy) > 6.5f);
+
+    switch (beh) {
+        case VENOM_BEHAVIOR_IDLE:
+            return STATE_IDLE;
+        case VENOM_BEHAVIOR_OBSERVE:
+            return STATE_OBSERVE;
+        case VENOM_BEHAVIOR_PEEK:
+            return STATE_PEEK;
+        case VENOM_BEHAVIOR_CRAWL:
+        case VENOM_BEHAVIOR_APPROACH:
+            return (energy > 0.35f) ? STATE_CRAWL : STATE_CREEP;
+        case VENOM_BEHAVIOR_PLAYFUL:
+            if (near_ceiling) return STATE_SWING;
+            if (from_state == STATE_BOUNCE) return STATE_ROLL;
+            if (is_vertical) return STATE_BOUNCE;
+            if (energy > 0.38f) {
+                int play_pick = rand() % 100;
+                if (play_pick < 60) return STATE_BALL_PLAY;
+                if (play_pick < 82) return STATE_BOUNCE;
+                return STATE_ROLL;
+            }
+            return STATE_BOUNCE;
+        case VENOM_BEHAVIOR_PROBE_HUNT:
+            return STATE_CATCH_DUST;
+        case VENOM_BEHAVIOR_HIDING:
+            return STATE_PEEK;
+        case VENOM_BEHAVIOR_STARTLED:
+        case VENOM_BEHAVIOR_WARNING:
+            return STATE_STARTLED;
+        case VENOM_BEHAVIOR_SLEEP:
+            if (near_ceiling) return STATE_BAT_HANG;
+            if (interaction_wake_timer <= 0.0f && energy < 0.25f) return STATE_SLEEP;
+            return STATE_IDLE;
+        default:
+            return STATE_OBSERVE;
+    }
+}
+
+void CreatureAI::runStudentInference(const PhysiologySystem &physiology) {
+    const DriveState &dr = neural_core.getDrives();
+    VenomStudentInput in;
+    in.energy           = physiology.getEnergy();
+    in.stress           = physiology.getStress();
+    in.curiosity        = physiology.getCuriosity();
+    in.comfort          = physiology.getComfort();
+    in.attachment       = physiology.getAttachment();
+    in.fatigue          = dr.fatigue;
+    in.boredom          = physiology.getBoredom();
+    in.habituation      = dr.habituation;
+    in.microphone_level = physiology.getSoundExcitation();
+    in.imu_intensity    = last_imu_intensity;
+    in.device_stability = current_perception.stable_surface;
+    in.prey_detected    = current_perception.prey_detected;
+    in.music_beat_pulse = physiology.getMusicBeatPulse();
+    in.is_upside_down   = (last_imu_gy < -3.5f);
+    in.time_since_last_action_sec = time_since_last_action;
+
+    in.prev_behavior      = VenomStudentNet::mapStateToBehavior((int)current_state);
+    in.prev_emotion       = VenomStudentNet::mapEmotionToModel(physiology.getEmotion(), in.attachment);
+    in.recent_interaction = recent_interaction;
+
+    student_net.infer(in);
+}
+
 CreatureState CreatureAI::decideNextState(CreatureState from_state, float hx, float hy, const PhysiologySystem &physiology) {
-    // 【BehaviorSelector 行为仲裁决策中枢】
-    // 彻底告别无因果伪随机数 (No rand() % 100)！
-    // 由 8 维神经驱动 (Drive Core) 经横向抑制竞争胜出的高层行为动机驱动动作选择
+    runStudentInference(physiology);
+    const VenomStudentOutput &out = student_net.getLastOutput();
+    if (out.valid) {
+        return resolveStudentBehaviorToSkill(out.behavior, from_state, hx, hy, physiology);
+    }
     NeuralBehaviorType winner_beh = neural_core.getWinnerBehavior();
     return resolveBehaviorToSkill(winner_beh, from_state, hx, hy, physiology);
 }
@@ -456,6 +527,9 @@ void CreatureAI::enterState(CreatureState new_state, TentacleRenderer *tentacles
 }
 
 void CreatureAI::triggerStartle(float intensity, SkeletonSystem *skeleton, TentacleRenderer *tentacles) {
+    recent_interaction = VENOM_INTERACTION_VIOLENT_SHAKE;
+    recent_interaction_timer = 5.0f;
+    time_since_last_action = 0.0f;
     neural_core.triggerSuddenMotion(intensity);
 
     // 习惯化阻尼与拦截：
@@ -536,6 +610,7 @@ void CreatureAI::updateSensors(float imu_gx, float imu_gy, float imu_gz, const P
     float total_g = std::sqrt(imu_gx * imu_gx + imu_gy * imu_gy + imu_gz * imu_gz);
     float delta_g = std::abs(total_g - last_total_g);
     last_total_g = total_g;
+    last_imu_intensity = std::max(0.0f, std::min(1.0f, delta_g * 1.25f));
 
     // 更新感知信号并注入神经核心
     current_perception.sudden_motion = std::max(0.0f, std::min(1.0f, delta_g * 1.25f));
@@ -1364,6 +1439,35 @@ void CreatureAI::update(float dt, SkeletonSystem &skeleton, MetaballSystem &meta
     // 驱动神经核心动力学、8维连续Drive演化与行为竞争打分
     neural_core.update(dt, current_perception);
 
+    // 交互计时与长时间冷落判定
+    time_since_last_action += dt;
+    if (recent_interaction_timer > 0.0f) {
+        recent_interaction_timer -= dt;
+        if (recent_interaction_timer <= 0.0f) {
+            recent_interaction = (time_since_last_action > 120.0f)
+                ? VENOM_INTERACTION_PROLONGED_NEGLECT
+                : VENOM_INTERACTION_NONE;
+        }
+    } else if (time_since_last_action > 120.0f) {
+        recent_interaction = VENOM_INTERACTION_PROLONGED_NEGLECT;
+    }
+    if (physiology.getMicDecibels() > 54.0f && recent_interaction == VENOM_INTERACTION_NONE) {
+        recent_interaction = VENOM_INTERACTION_VOICE_OR_MUSIC;
+        recent_interaction_timer = 4.0f;
+        time_since_last_action = 0.0f;
+    }
+
+    // 用端侧小模型输出的连续动作参数调制物理运动意图
+    const VenomStudentOutput &stu = student_net.getLastOutput();
+    if (stu.valid) {
+        MotorIntent &mi = const_cast<MotorIntent&>(neural_core.getMotorIntent());
+        float blend = std::min(1.0f, dt * 3.0f);
+        mi.movement_speed      += (stu.action_params[VENOM_PARAM_SPEED] * 1.8f - mi.movement_speed) * blend;
+        mi.spring_stiffness_mod += ((0.7f + stu.action_params[VENOM_PARAM_TENSION] * 0.8f) - mi.spring_stiffness_mod) * blend;
+        mi.eye_attention       += (stu.action_params[VENOM_PARAM_EYE_FOCUS] - mi.eye_attention) * blend;
+        mi.instability         += (stu.action_params[VENOM_PARAM_SURFACE_INSTABILITY] - mi.instability) * blend;
+    }
+
     // 突发高威胁紧急避险抢占 (Emergency Escape Preemption)
     if (neural_core.getWinnerBehavior() == BEH_ESCAPE && neural_core.getDrives().threat > 0.58f) {
         if (current_state != STATE_SWING && current_state != STATE_BAT_HANG &&
@@ -1463,6 +1567,9 @@ void CreatureAI::update(float dt, SkeletonSystem &skeleton, MetaballSystem &meta
 }
 
 void CreatureAI::handleSingleTap(FluidSymbolSystem &symbols, ExpressionLayer &expr, PhysiologySystem &phys) {
+    recent_interaction = VENOM_INTERACTION_SINGLE_TAP;
+    recent_interaction_timer = 5.0f;
+    time_since_last_action = 0.0f;
     neural_core.triggerTouchContact(0.7f);
     interaction_wake_timer = 35.0f; // 注入 35 秒互动活跃保鲜期
     if (isSleeping()) {
@@ -1482,6 +1589,9 @@ void CreatureAI::handleSingleTap(FluidSymbolSystem &symbols, ExpressionLayer &ex
 
 void CreatureAI::handleDoubleTap(FluidSymbolSystem &symbols, ExpressionLayer &expr, PhysiologySystem &phys,
                                  SkeletonSystem &skeleton, TentacleRenderer &tentacles) {
+    recent_interaction = VENOM_INTERACTION_DOUBLE_TAP;
+    recent_interaction_timer = 6.0f;
+    time_since_last_action = 0.0f;
     neural_core.triggerTouchContact(1.0f);
     neural_core.triggerPositiveInteraction(0.08f);
     interaction_wake_timer = 45.0f; // 双击注入 45 秒高能互动保鲜期，绝对禁止秒睡
@@ -1544,6 +1654,9 @@ void CreatureAI::handleDoubleTap(FluidSymbolSystem &symbols, ExpressionLayer &ex
 
 void CreatureAI::handleMultiTapIrritate(FluidSymbolSystem &symbols, ExpressionLayer &expr, PhysiologySystem &phys,
                                        SkeletonSystem &skeleton) {
+    recent_interaction = VENOM_INTERACTION_MULTI_TAP_IRRITATE;
+    recent_interaction_timer = 6.0f;
+    time_since_last_action = 0.0f;
     interaction_wake_timer = 40.0f;
     is_sleep_peeking = false;
     sleep_peek_timer = 0.0f;

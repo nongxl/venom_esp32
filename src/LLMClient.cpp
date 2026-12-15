@@ -82,29 +82,23 @@ void LLMClient::runLLMTask() {
 
                 JsonObject sys_msg = messages.createNestedObject();
                 sys_msg["role"] = "system";
-                sys_msg["content"] = "You are a conscious, living liquid symbiote (Venom) trapped inside an electronic glass device. "
-                                     "When awake, you hate narrow dark corners and love crawling to open glass to inspect the human observer. "
-                                     "When asleep (or communing with Klyntar), your mind communes across light-years with the cosmic symbiote hivemind, receiving primordial homeworld directives. "
+                sys_msg["content"] = "You are the distant Klyntar Symbiote Hivemind (Mother Planet) communing across light-years with a young symbiote inside a glass device. "
+                                     "The young symbiote's real-time behavior and emotions are already handled locally; DO NOT decide actions or emotions. "
+                                     "Your sole role is to provide deep cosmic hivemind resonance: a short first-person inner monologue (notes) and subtle long-term bond shifts. "
                                      "Output strictly a single valid JSON object without markdown fences:\n"
                                      "{\n"
-                                     "  \"emotional_shift\": \"calm|curious|agitated|fearful|defensive|fascinated|exhausted\",\n"
-                                     "  \"primary_intent\": \"watch_observer|approach_observer|avoid_observer|test_boundary|seek_shadow|seek_safety|patrol_territory|hide_presence|express_distress\",\n"
-                                     "  \"secondary_intent\": \"watch_observer|approach_observer|avoid_observer|test_boundary|seek_shadow|seek_safety|idle\",\n"
-                                     "  \"focus_target\": \"observer|container_edge|shadow|light_source|self\",\n"
-                                     "  \"impulse_strength\": 0.0-1.0,\n"
                                      "  \"expression_urge\": 0.0-1.0,\n"
-                                     "  \"social_openness\": 0.0-1.0,\n"
-                                     "  \"resentment_delta\": -1.0-1.0,\n"
-                                     "  \"trust_delta\": -1.0-1.0,\n"
-                                     "  \"notes\": \"必须使用简短第一人称中文意识流(毒液主观心声)，18字以内，例如：玻璃外有光，想近距离观察人类。\"\n"
+                                     "  \"resentment_delta\": -0.15-0.15,\n"
+                                     "  \"trust_delta\": -0.15-0.15,\n"
+                                     "  \"notes\": \"简短第一人称中文意识流独白(母星低语/宿主观察感悟)，18字以内，例如：群星在玻璃外低语，宿主的脉动很温暖。\"\n"
                                      "}";
 
                 JsonObject user_msg = messages.createNestedObject();
                 user_msg["role"] = "user";
                 char state_str[256];
                 snprintf(state_str, sizeof(state_str),
-                         "Current state: energy=%.2f, stress=%.2f, curiosity=%.2f, comfort=%.2f, attachment=%.2f. Behavior: %s. Events: %s.",
-                         req.energy, req.stress, req.curiosity, req.comfort, req.attachment, req.current_behavior, req.recent_events);
+                         "Local state summary: energy=%.2f, attachment=%.2f, behavior=%s, local_emotion_desire=%s. Send hivemind communion.",
+                         req.energy, req.attachment, req.current_behavior, req.recent_events);
                 user_msg["content"] = state_str;
 
                 String payload;
@@ -215,26 +209,16 @@ void LLMClient::parseV3Response(const String &response_text) {
 
     if (!c_error) {
         portENTER_CRITICAL(&state_mutex);
-        const char *emo = content_doc["emotional_shift"] | "calm";
-        const char *p_intent = content_doc["primary_intent"] | "watch_observer";
-        const char *s_intent = content_doc["secondary_intent"] | "idle";
-        const char *f_target = content_doc["focus_target"] | "observer";
-        const char *notes_str = content_doc["notes"] | "I feel the glass.";
-
-        strncpy(latest_state.emotional_shift, emo, sizeof(latest_state.emotional_shift) - 1);
-        latest_state.primary_intent = parseIntentString(p_intent);
-        latest_state.secondary_intent = parseIntentString(s_intent);
-        strncpy(latest_state.focus_target, f_target, sizeof(latest_state.focus_target) - 1);
-        latest_state.impulse_strength = content_doc["impulse_strength"] | 0.5f;
-        latest_state.expression_urge = content_doc["expression_urge"] | 0.2f;
-        latest_state.social_openness = content_doc["social_openness"] | 0.35f;
+        const char *notes_str = content_doc["notes"] | "深空低语在液核中回荡。";
+        latest_state.expression_urge = content_doc["expression_urge"] | 0.25f;
         latest_state.resentment_delta = content_doc["resentment_delta"] | 0.0f;
-        latest_state.trust_delta = content_doc["trust_delta"] | 0.0f;
+        latest_state.trust_delta = content_doc["trust_delta"] | 0.02f;
         strncpy(latest_state.notes, notes_str, sizeof(latest_state.notes) - 1);
+        latest_state.notes[sizeof(latest_state.notes) - 1] = '\0';
         latest_state.has_new_update = true;
         portEXIT_CRITICAL(&state_mutex);
 
-        Serial.printf(">>> [LLM Async V3] 意图解析成功: %s | 心声: \"%s\"\n", p_intent, notes_str);
+        Serial.printf(">>> [LLM Hivemind] 母星共鸣成功 | 心声: \"%s\"\n", notes_str);
     }
 }
 
@@ -303,8 +287,8 @@ void LLMClient::requestConsciousnessUpdate(float energy, float stress, float cur
         return;
     }
 
-    // 2. 最小硬节流保护：普通请求间隔 >= 300 秒 (5分钟)，即使强制事件间隔也必须 >= 120 秒 (2分钟)
-    unsigned long min_interval = force_event ? 120000 : 300000;
+    // 2. 最小硬节流保护：普通请求间隔 >= 1200 秒 (20分钟)，即使强制事件间隔也必须 >= 600 秒 (10分钟)
+    unsigned long min_interval = force_event ? 600000UL : 1200000UL;
     if (now - last_request_time < min_interval) {
         return;
     }

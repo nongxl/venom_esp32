@@ -160,6 +160,97 @@ struct HapticController {
 
 static HapticController haptics;
 
+// 毒液养成状态 NVS 持久化 (90s 低频 + 变化阈值保护 Flash)
+struct SavedVenomState {
+    uint32_t magic = 0x56454E31; // "VEN1"
+    float phys_energy, phys_stress, phys_curiosity, phys_comfort, phys_attachment, phys_boredom;
+    float drv_threat, drv_arousal, drv_curiosity, drv_comfort, drv_energy, drv_fatigue, drv_attachment, drv_habituation;
+    float rel_trust, rel_resentment, rel_openness;
+};
+
+static SavedVenomState last_saved_state;
+static bool has_saved_state = false;
+static unsigned long last_state_save_ms = 0;
+
+static void loadVenomState() {
+    Preferences p;
+    if (!p.begin("venom_state", true)) return;
+    SavedVenomState s;
+    size_t len = p.getBytes("blob", &s, sizeof(s));
+    p.end();
+
+    if (len == sizeof(SavedVenomState) && s.magic == 0x56454E31) {
+        physiology.setEnergy(s.phys_energy);
+        physiology.setStress(s.phys_stress);
+        physiology.setCuriosity(s.phys_curiosity);
+        physiology.setComfort(s.phys_comfort);
+        physiology.setAttachment(s.phys_attachment);
+        physiology.setBoredom(s.phys_boredom);
+        physiology.forceEmotionUpdate();
+
+        DriveState &dr = ai.getNeuralCore().getMutableDrives();
+        dr.threat      = s.drv_threat;
+        dr.arousal     = s.drv_arousal;
+        dr.curiosity   = s.drv_curiosity;
+        dr.comfort     = s.drv_comfort;
+        dr.energy      = s.drv_energy;
+        dr.fatigue     = s.drv_fatigue;
+        dr.attachment  = s.drv_attachment;
+        dr.habituation = s.drv_habituation;
+
+        relationship.restoreState(s.rel_trust, s.rel_resentment, s.rel_openness);
+
+        last_saved_state = s;
+        has_saved_state = true;
+        Serial.printf("[NVS] Restored Venom state: energy=%.2f attach=%.2f trust=%.2f\n",
+                      s.phys_energy, s.phys_attachment, s.rel_trust);
+    }
+}
+
+static void saveVenomStateIfNeeded() {
+    if (millis() - last_state_save_ms < 90000UL) return;
+    last_state_save_ms = millis();
+
+    const DriveState &dr = ai.getNeuralCore().getDrives();
+    SavedVenomState cur;
+    cur.phys_energy     = physiology.getEnergy();
+    cur.phys_stress     = physiology.getStress();
+    cur.phys_curiosity  = physiology.getCuriosity();
+    cur.phys_comfort    = physiology.getComfort();
+    cur.phys_attachment = physiology.getAttachment();
+    cur.phys_boredom    = physiology.getBoredom();
+    cur.drv_threat      = dr.threat;
+    cur.drv_arousal     = dr.arousal;
+    cur.drv_curiosity   = dr.curiosity;
+    cur.drv_comfort     = dr.comfort;
+    cur.drv_energy      = dr.energy;
+    cur.drv_fatigue     = dr.fatigue;
+    cur.drv_attachment  = dr.attachment;
+    cur.drv_habituation = dr.habituation;
+    cur.rel_trust       = relationship.getTrust();
+    cur.rel_resentment  = relationship.getResentment();
+    cur.rel_openness    = relationship.getSocialOpenness();
+
+    if (has_saved_state) {
+        float diff = std::fabs(cur.phys_energy - last_saved_state.phys_energy)
+                   + std::fabs(cur.phys_attachment - last_saved_state.phys_attachment)
+                   + std::fabs(cur.drv_attachment - last_saved_state.drv_attachment)
+                   + std::fabs(cur.drv_fatigue - last_saved_state.drv_fatigue)
+                   + std::fabs(cur.rel_trust - last_saved_state.rel_trust);
+        if (diff < 0.02f) return;
+    }
+
+    Preferences p;
+    if (p.begin("venom_state", false)) {
+        p.putBytes("blob", &cur, sizeof(cur));
+        p.end();
+        last_saved_state = cur;
+        has_saved_state = true;
+        Serial.printf("[NVS] Saved Venom state: energy=%.2f attach=%.2f trust=%.2f\n",
+                      cur.phys_energy, cur.phys_attachment, cur.rel_trust);
+    }
+}
+
 // 麦克风三频段音频分析缓存
 static int16_t mic_raw_buffer[128];
 static unsigned long last_mic_sample_ms = 0;
@@ -366,6 +457,7 @@ void setup() {
     eye.init();
     tentacles.init();
     ai.init();
+    loadVenomState();
     prey_bugs.init();
     predator.init();
     renderer.init(&canvas);
@@ -797,6 +889,7 @@ void loop() {
     eye.update(dt, skeleton, physiology, look_x, look_y, ai.isSleeping(), ai.isSleepPeeking());
 
     // 13. 渲染输出 (包含小虫子与捕食进食视觉)
+    saveVenomStateIfNeeded();
     renderer.render(skeleton, metaballs, eye, tentacles, ai, physiology,
                     voronoi, fluid_symbols, relationship, expression, v3_state, current_fps,
                     &prey_bugs, &predator);

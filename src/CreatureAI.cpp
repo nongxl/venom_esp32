@@ -1594,11 +1594,20 @@ void CreatureAI::handleSingleTap(FluidSymbolSystem &symbols, ExpressionLayer &ex
         target_look_x = SCREEN_W * 0.5f;
         target_look_y = SCREEN_H * 0.5f;
     } else {
-        // 醒着时轻敲一下：引起注意，眼睛注视屏幕中心，轻微好奇
+        // 醒着时轻敲一下：由小模型结合当前习惯化/依恋/精力即时决策反应
         phys.applyStimulus(0.12f, 0.15f);
         phys.recoverEnergy(0.04f);
         target_look_x = SCREEN_W * 0.5f + ((rand() % 40) - 20);
         target_look_y = SCREEN_H * 0.5f + ((rand() % 40) - 20);
+
+        runStudentInference(phys);
+        const VenomStudentOutput &out = student_net.getLastOutput();
+        if (out.valid && out.behavior != VENOM_BEHAVIOR_SLEEP) {
+            CreatureState next_st = resolveStudentBehaviorToSkill(out.behavior, current_state, 120.0f, 67.0f, phys);
+            if (next_st != current_state) {
+                enterState(next_st, nullptr, nullptr, 120.0f, 67.0f);
+            }
+        }
     }
 }
 
@@ -1627,13 +1636,35 @@ void CreatureAI::handleDoubleTap(FluidSymbolSystem &symbols, ExpressionLayer &ex
         return;
     }
 
-    // 闲置/清醒时双击设备：与主人亲密互动！
-    // 由神经驱动核心（依恋度 attachment、好奇心 curiosity）与物理环境（天花板距离）因果驱动：
-    // 1. 高依恋且靠近天花板：射出蛛丝悬挂荡秋千（尽情摇摆 22 秒）
-    // 2. 建立良好依恋：从头部喷出水墨爱心图腾并温柔注视主人
-    // 3. 初识或探求：喷出水墨问号图腾歪头好奇打量
+    // 闲置/清醒时双击设备：立即调用端侧小模型决策交互反应
     float sym_x = std::max(45.0f, std::min((float)SCREEN_W - 45.0f, hx));
     float sym_y = (hy > 65.0f) ? (hy - 48.0f) : (hy + 45.0f);
+
+    runStudentInference(phys);
+    const VenomStudentOutput &out = student_net.getLastOutput();
+    if (out.valid) {
+        CreatureState next_st = resolveStudentBehaviorToSkill(out.behavior, current_state, hx, hy, phys);
+        enterState(next_st, &tentacles, &skeleton, hx, hy);
+
+        if (out.emotion == VENOM_EMOTION_TRUSTING || out.behavior == VENOM_BEHAVIOR_PLAYFUL || out.behavior == VENOM_BEHAVIOR_APPROACH) {
+            symbols.trigger("heart", sym_x, sym_y, hx, hy);
+            expr.triggerExpression(EXPR_TRUST, 4.0f);
+            phys.applyStimulus(0.0f, 0.45f);
+        } else if (out.emotion == VENOM_EMOTION_ALERT || out.emotion == VENOM_EMOTION_ANXIOUS || out.behavior == VENOM_BEHAVIOR_HIDING) {
+            symbols.trigger("!", sym_x, sym_y, hx, hy);
+            expr.triggerExpression(EXPR_FEAR, 3.0f);
+            phys.applyStimulus(0.10f, 0.05f);
+        } else if (out.behavior != VENOM_BEHAVIOR_IDLE && out.behavior != VENOM_BEHAVIOR_SLEEP) {
+            symbols.trigger("?", sym_x, sym_y, hx, hy);
+            expr.triggerExpression(EXPR_CURIOSITY, 3.5f);
+            phys.applyStimulus(0.0f, 0.30f);
+        }
+        Serial.printf("[StudentNet DoubleTap] emo=%s des=%s beh=%s -> state=%s\n",
+                      VENOM_EMOTION_NAMES[out.emotion], VENOM_DESIRE_NAMES[out.desire],
+                      VENOM_BEHAVIOR_NAMES[out.behavior], getStateName());
+        return;
+    }
+
     const DriveState &dr = neural_core.getDrives();
     bool near_ceiling = (hy < 50.0f);
 

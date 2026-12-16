@@ -124,13 +124,13 @@ static constexpr int    VIBR_PWM_BITS         = 8;
 
 // [Phase 3] 屏幕故障 (DisplayGlitch) 触发阈值
 // 边缘撞击速度阈值：低于此速度不触发花屏 (建议范围: 80.0f ~ 260.0f，越大越难触发)
-static constexpr float  GLITCH_EDGE_SPEED_THRESHOLD = 255.0f;
+static constexpr float  GLITCH_EDGE_SPEED_THRESHOLD = 180.0f;
 // 正面撞击冲量阈值：低于此冲量不触发花屏 (建议范围: 0.80f ~ 2.00f，越大越难触发)
-static constexpr float  GLITCH_FRONT_IMPULSE_MIN    = 1.95f;
+static constexpr float  GLITCH_FRONT_IMPULSE_MIN    = 1.25f;
 
 // [Phase 4] 玻璃破洞 (GlassBreach) 触发阈值
 // 局部损伤评分阈值：综合冲量、裂纹密度与累计损伤 (建议范围: 0.70f ~ 2.00f，越大越难破洞)
-static constexpr float  BREACH_DAMAGE_THRESHOLD     = 1.95f;
+static constexpr float  BREACH_DAMAGE_THRESHOLD     = 1.25f;
 
 // [Phase 5] 触手穿屏 (TendrilBreakthrough) 冷却与延伸
 // 正常状态下两次穿屏间隔冷却时间 (秒) (建议范围: 3.0f ~ 15.0f)

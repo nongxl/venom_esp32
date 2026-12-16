@@ -196,6 +196,11 @@ void ImpactPhysics::update(float dt, SkeletonSystem &skeleton, MetaballSystem *m
 
             if (phase_timer >= config.strike_dur) {
                 virtual_z = 0.0f;
+                // 接触瞬间将碰撞点同步为毒液头部实际位置，确保裂纹与破洞精准出现在撞击点
+                float hx, hy;
+                skeleton.getHeadPos(hx, hy);
+                current_event.contact_x = std::max(12.0f, std::min((float)SCREEN_W - 12.0f, hx));
+                current_event.contact_y = std::max(12.0f, std::min((float)SCREEN_H - 12.0f, hy));
                 contact_event_pending = true;
                 if (metaballs) {
                     metaballs->triggerJoltSpurt(skeleton, 0.9f * current_event.impulse);

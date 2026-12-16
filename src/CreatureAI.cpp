@@ -146,9 +146,28 @@ CreatureState CreatureAI::resolveStudentBehaviorToSkill(VenomBehavior beh, Creat
         case VENOM_BEHAVIOR_PEEK:
             return STATE_PEEK;
         case VENOM_BEHAVIOR_CRAWL:
-        case VENOM_BEHAVIOR_APPROACH:
+        case VENOM_BEHAVIOR_APPROACH: {
+            // 睡眠苏醒缓冲：刚从沉睡醒来时先迷糊观察，不直接跳到剧烈探索
+            if (from_state == STATE_SLEEP || from_state == STATE_BAT_HANG) {
+                return STATE_OBSERVE;
+            }
+            // 高能量且高活跃度时，自然穿插翻滚、弹跳、颠球、荡秋千等丰富动作
+            const VenomStudentOutput &stu = student_net.getLastOutput();
+            float stu_spd = stu.valid ? stu.action_params[VENOM_PARAM_SPEED] : 0.5f;
+            float stu_imp = stu.valid ? stu.action_params[VENOM_PARAM_IMPULSE_STRENGTH] : 0.4f;
+            if (energy > 0.52f && (stu_spd > 0.55f || stu_imp > 0.50f)) {
+                if (near_ceiling && (rand() % 100) < 45) return STATE_SWING;
+                int pick = rand() % 100;
+                if (pick < 28) return STATE_BALL_PLAY;
+                if (pick < 50) return STATE_BOUNCE;
+                if (pick < 68) return STATE_ROLL;
+            }
             return (energy > 0.35f) ? STATE_CRAWL : STATE_CREEP;
+        }
         case VENOM_BEHAVIOR_PLAYFUL:
+            if (from_state == STATE_SLEEP || from_state == STATE_BAT_HANG) {
+                return STATE_OBSERVE;
+            }
             if (near_ceiling) return STATE_SWING;
             if (from_state == STATE_BOUNCE) return STATE_ROLL;
             if (is_vertical) return STATE_BOUNCE;
@@ -616,7 +635,14 @@ void CreatureAI::triggerAgitationStimulus(PhysiologySystem &phys, SkeletonSystem
     const VenomStudentOutput &out = student_net.getLastOutput();
     if (out.valid) {
         CreatureState next_st = resolveStudentBehaviorToSkill(out.behavior, current_state, hx, hy, phys);
-        enterState(next_st, &tentacles, &skeleton, hx, hy);
+        bool is_active_move = (next_st == STATE_CRAWL || next_st == STATE_BOUNCE ||
+                               next_st == STATE_ROLL || next_st == STATE_BALL_PLAY ||
+                               next_st == STATE_CATCH_DUST);
+        if ((current_state == STATE_IDLE || current_state == STATE_OBSERVE) && is_active_move) {
+            enterHesitation(next_st, 0.22f);
+        } else {
+            enterState(next_st, &tentacles, &skeleton, hx, hy);
+        }
         Serial.printf("[BtnA Agitation -> StudentNet] stress=%.2f threat=%.2f -> emo=%s beh=%s state=%s\n",
                       phys.getStress(), dr.threat,
                       VENOM_EMOTION_NAMES[out.emotion], VENOM_BEHAVIOR_NAMES[out.behavior], getStateName());
@@ -1689,7 +1715,14 @@ void CreatureAI::handleDoubleTap(FluidSymbolSystem &symbols, ExpressionLayer &ex
     const VenomStudentOutput &out = student_net.getLastOutput();
     if (out.valid) {
         CreatureState next_st = resolveStudentBehaviorToSkill(out.behavior, current_state, hx, hy, phys);
-        enterState(next_st, &tentacles, &skeleton, hx, hy);
+        bool is_active_move = (next_st == STATE_CRAWL || next_st == STATE_BOUNCE ||
+                               next_st == STATE_ROLL || next_st == STATE_BALL_PLAY ||
+                               next_st == STATE_CATCH_DUST);
+        if ((current_state == STATE_IDLE || current_state == STATE_OBSERVE) && is_active_move) {
+            enterHesitation(next_st, 0.22f);
+        } else {
+            enterState(next_st, &tentacles, &skeleton, hx, hy);
+        }
 
         if (out.emotion == VENOM_EMOTION_TRUSTING || out.behavior == VENOM_BEHAVIOR_PLAYFUL || out.behavior == VENOM_BEHAVIOR_APPROACH) {
             symbols.trigger("heart", sym_x, sym_y, hx, hy);

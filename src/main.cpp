@@ -958,15 +958,15 @@ void loop() {
                 float sp_vy = ((rand() % 80) - 40) * 0.08f;
                 metaballs.spawnDroplet(hit_x + sp_vx * 2.0f, hit_y + sp_vy * 2.0f, sp_vx, sp_vy, 2.5f, true);
             }
-            // 边缘高速撞击同步触发 Display Glitch（必须达到速度阈值才触发，且强度与速度关联）
-            if (imp_spd >= 65.0f) {
+            // 边缘高速撞击同步触发 Display Glitch（提高速度阈值至 115.0f，仅真正猛烈撞壁才触发）
+            if (imp_spd >= 115.0f) {
                 ImpactSurface edge = FRONT_SURFACE;
                 if (hit_x <= 24.0f) edge = LEFT_EDGE;
                 else if (hit_x >= (float)SCREEN_W - 24.0f) edge = RIGHT_EDGE;
                 else if (hit_y <= 20.0f) edge = TOP_EDGE;
                 else if (hit_y >= (float)SCREEN_H - 20.0f) edge = BOTTOM_EDGE;
                 if (edge != FRONT_SURFACE) {
-                    float glitch_str = std::max(0.4f, std::min(2.0f, (imp_spd - 45.0f) / 65.0f));
+                    float glitch_str = std::max(0.4f, std::min(2.0f, (imp_spd - 95.0f) / 70.0f));
                     display_glitch.triggerEdge(edge, (int16_t)hit_x, (int16_t)hit_y, glitch_str);
                 }
             }

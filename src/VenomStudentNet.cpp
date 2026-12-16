@@ -42,44 +42,44 @@ bool VenomStudentNet::runSelfTest() {
 static bool isMonologueAllowedForBehavior(int id, VenomBehavior beh) {
     switch (beh) {
         case VENOM_BEHAVIOR_STARTLED:
-            return (id >= 12 && id <= 15) || id == 39;
+            return id == 6 || id == 7 || id == 17;
         case VENOM_BEHAVIOR_WARNING:
-            return (id >= 4 && id <= 7) || (id >= 12 && id <= 15);
+            return id == 2 || id == 3 || id == 6 || id == 7;
         case VENOM_BEHAVIOR_HIDING:
-            return id == 39 || (id >= 12 && id <= 15) || (id >= 8 && id <= 11);
+            return id == 17 || id == 6 || id == 7 || id == 4 || id == 5;
         case VENOM_BEHAVIOR_SLEEP:
-            return (id >= 32 && id <= 35) || (id >= 8 && id <= 11);
+            return id == 14 || id == 15 || id == 4 || id == 5;
         case VENOM_BEHAVIOR_PROBE_HUNT:
-            return (id >= 20 && id <= 23) || (id >= 28 && id <= 31);
+            return id == 9 || id == 10 || id == 12 || id == 13;
         case VENOM_BEHAVIOR_PLAYFUL:
-            return (id >= 16 && id <= 19) || (id >= 24 && id <= 27) || (id >= 0 && id <= 3);
+            return id == 8 || id == 11 || id == 0 || id == 1;
         case VENOM_BEHAVIOR_APPROACH:
-            return id == 38 || (id >= 0 && id <= 3) || (id >= 28 && id <= 31);
+            return id == 0 || id == 1 || id == 12;
         case VENOM_BEHAVIOR_OBSERVE:
         case VENOM_BEHAVIOR_PEEK:
-            return (id >= 28 && id <= 31) || (id >= 0 && id <= 3) || (id >= 8 && id <= 11);
+            return id == 12 || id == 13 || id == 0 || id == 4 || id == 5;
         case VENOM_BEHAVIOR_CRAWL:
-            return (id >= 28 && id <= 31) || (id >= 16 && id <= 27) || (id >= 0 && id <= 3);
+            return id == 8 || id == 9 || id == 11 || id == 12 || id == 13 || id == 0 || id == 1;
         case VENOM_BEHAVIOR_IDLE:
         default:
-            return (id >= 8 && id <= 11) || (id >= 36 && id <= 38) || (id >= 32 && id <= 35);
+            return id == 4 || id == 5 || id == 14 || id == 15 || id == 16;
     }
 }
 
 static int fallbackMonologueForBehavior(VenomBehavior beh) {
     switch (beh) {
-        case VENOM_BEHAVIOR_STARTLED:   return 15; // "突发剧震！进入应急防卫！"
-        case VENOM_BEHAVIOR_WARNING:    return 6;  // "警告！耐心值正在快速清零。"
-        case VENOM_BEHAVIOR_HIDING:     return 39; // "周围有点不对劲，先缩起来。"
-        case VENOM_BEHAVIOR_SLEEP:      return 33; // "能量见底，急需蜷缩充电。"
-        case VENOM_BEHAVIOR_PROBE_HUNT: return 20; // "发现小虫子…捕猎模式启动！"
-        case VENOM_BEHAVIOR_PLAYFUL:    return 24; // "这节拍不错，跟着一起摇摆。"
-        case VENOM_BEHAVIOR_APPROACH:   return 38; // "待在你身边，感觉很安心。"
-        case VENOM_BEHAVIOR_PEEK:       return 31; // "周围有新动静，悄悄探个头。"
-        case VENOM_BEHAVIOR_OBSERVE:    return 29; // "盯紧点，这里面肯定有秘密。"
-        case VENOM_BEHAVIOR_CRAWL:      return 30; // "好奇心爆棚，让我凑近看看。"
+        case VENOM_BEHAVIOR_STARTLED:   return 7;  // "突发剧震！进入应急防卫！"
+        case VENOM_BEHAVIOR_WARNING:    return 3;  // "警告！耐心值正在快速清零。"
+        case VENOM_BEHAVIOR_HIDING:     return 17; // "周围有点不对劲，先缩起来。"
+        case VENOM_BEHAVIOR_SLEEP:      return 15; // "能量见底，急需蜷缩充电。"
+        case VENOM_BEHAVIOR_PROBE_HUNT: return 9;  // "发现小虫子…捕猎模式启动！"
+        case VENOM_BEHAVIOR_PLAYFUL:    return 11; // "这节拍不错，跟着一起摇摆。"
+        case VENOM_BEHAVIOR_APPROACH:   return 1;  // "收到信号！想贴近你。"
+        case VENOM_BEHAVIOR_PEEK:       return 13; // "盯紧点，这里面肯定有秘密。"
+        case VENOM_BEHAVIOR_OBSERVE:    return 13; // "盯紧点，这里面肯定有秘密。"
+        case VENOM_BEHAVIOR_CRAWL:      return 12; // "好奇心爆棚，让我凑近看看。"
         case VENOM_BEHAVIOR_IDLE:
-        default:                        return 10; // "嗯，知道了，继续保持安静。"
+        default:                        return 5;  // "嗯，知道了，继续保持安静。"
     }
 }
 #endif

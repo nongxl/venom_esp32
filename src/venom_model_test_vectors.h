@@ -25,10 +25,10 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         },
         /* expected_emotion (anxious) */ 3,
         /* expected_desire (hide) */ 3,
-        /* expected_behavior (hiding) */ 7,
-        /* expected_monologue */ 6,
+        /* expected_behavior (warning) */ 9,
+        /* expected_monologue */ 3,
         /* expected_action_params */ {
-    5.48487902e-01f, 8.55800092e-01f, 5.07214069e-01f, 5.90888679e-01f, 4.90876883e-01f, 5.61935119e-02f, 2.23768759e+00f
+    5.34605086e-01f, 8.34954202e-01f, 4.90740716e-01f, 5.77780247e-01f, 4.82609808e-01f, 5.51057719e-02f, 2.72317529e+00f
         }
     },
     {
@@ -42,9 +42,9 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         /* expected_emotion (exhausted) */ 5,
         /* expected_desire (recover) */ 7,
         /* expected_behavior (sleep) */ 10,
-        /* expected_monologue */ 33,
+        /* expected_monologue */ 14,
         /* expected_action_params */ {
-    7.79504254e-02f, 9.39011723e-02f, 6.55298308e-02f, 3.90807353e-02f, 4.99069132e-02f, 4.64508273e-02f, 9.06024265e+00f
+    8.47129226e-02f, 1.06223926e-01f, 4.83701341e-02f, 3.65198068e-02f, 4.41998802e-02f, 3.33963670e-02f, 9.35234833e+00f
         }
     },
     {
@@ -58,9 +58,9 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         /* expected_emotion (curious) */ 1,
         /* expected_desire (explore) */ 0,
         /* expected_behavior (probe_hunt) */ 6,
-        /* expected_monologue */ 20,
+        /* expected_monologue */ 9,
         /* expected_action_params */ {
-    4.66885179e-01f, 2.96865702e-01f, 8.56016040e-01f, 3.72499764e-01f, 1.45848826e-01f, 3.08760762e-01f, 1.60112858e+00f
+    3.49089235e-01f, 2.78736860e-01f, 8.12305391e-01f, 2.77161449e-01f, 1.26932487e-01f, 3.40520769e-01f, 2.22065687e+00f
         }
     },
     {
@@ -76,7 +76,7 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         /* expected_behavior (approach) */ 4,
         /* expected_monologue */ 1,
         /* expected_action_params */ {
-    5.17214179e-01f, 2.30355307e-01f, 7.88937688e-01f, 3.70852321e-01f, 1.69105589e-01f, 8.29664946e-01f, 8.89727950e-01f
+    4.49984342e-01f, 1.91255614e-01f, 7.64828205e-01f, 2.85104930e-01f, 1.23097524e-01f, 8.41957629e-01f, 1.26630604e+00f
         }
     },
     {
@@ -90,9 +90,9 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         /* expected_emotion (agitated) */ 4,
         /* expected_desire (hide) */ 3,
         /* expected_behavior (warning) */ 9,
-        /* expected_monologue */ 5,
+        /* expected_monologue */ 3,
         /* expected_action_params */ {
-    5.52192211e-01f, 8.81782711e-01f, 4.95854467e-01f, 6.09633505e-01f, 5.04441202e-01f, 3.86801623e-02f, 2.27852392e+00f
+    5.12701690e-01f, 8.53415370e-01f, 5.37503898e-01f, 5.66473007e-01f, 4.77837324e-01f, 5.33210486e-02f, 2.77068281e+00f
         }
     },
     {
@@ -106,9 +106,9 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         /* expected_emotion (trusting) */ 6,
         /* expected_desire (interact) */ 5,
         /* expected_behavior (approach) */ 4,
-        /* expected_monologue */ 38,
+        /* expected_monologue */ 1,
         /* expected_action_params */ {
-    3.27073127e-01f, 1.76491022e-01f, 7.06837177e-01f, 2.15149760e-01f, 9.87992287e-02f, 7.92696238e-01f, 1.88994825e+00f
+    3.80246222e-01f, 1.78595528e-01f, 7.43177295e-01f, 2.59410858e-01f, 1.15014456e-01f, 7.91884601e-01f, 1.95997548e+00f
         }
     },
     {
@@ -122,9 +122,9 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         /* expected_emotion (agitated) */ 4,
         /* expected_desire (hide) */ 3,
         /* expected_behavior (warning) */ 9,
-        /* expected_monologue */ 5,
+        /* expected_monologue */ 3,
         /* expected_action_params */ {
-    5.59339821e-01f, 8.90474081e-01f, 5.15105486e-01f, 6.19779587e-01f, 4.99865502e-01f, 3.72851528e-02f, 2.08519030e+00f
+    5.37494123e-01f, 8.71469975e-01f, 5.34578681e-01f, 5.92840016e-01f, 4.98280257e-01f, 5.10724187e-02f, 2.55708218e+00f
         }
     },
     {
@@ -140,7 +140,7 @@ static const VenomGoldenVector VENOM_GOLDEN_VECTORS[VENOM_NUM_TEST_VECTORS] = {
         /* expected_behavior (approach) */ 4,
         /* expected_monologue */ 1,
         /* expected_action_params */ {
-    4.24304813e-01f, 4.23104346e-01f, 7.31837869e-01f, 3.52262229e-01f, 1.87611982e-01f, 6.77880049e-01f, 1.43258286e+00f
+    4.77222621e-01f, 2.95332789e-01f, 6.96560085e-01f, 3.76012683e-01f, 1.82750285e-01f, 8.12382817e-01f, 1.52792621e+00f
         }
     }
 };

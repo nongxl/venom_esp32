@@ -118,20 +118,59 @@ void VenomStudentNet::pushRecentMonologue(int id) {
     recent_mon_head = (recent_mon_head + 1) % RECENT_MON_CAP;
 }
 
+void VenomStudentNet::updateMemoryDecay(float dt_sec) {
+    if (dt_sec <= 0.0f) return;
+    memory.gentle_ema   *= std::exp(-dt_sec / 300.0f);
+    memory.rough_ema    *= std::exp(-dt_sec / 120.0f);
+    memory.activity_ema *= std::exp(-dt_sec / 180.0f);
+}
+
+void VenomStudentNet::recordMemoryEvent(VenomRecentInteraction evt) {
+    switch (evt) {
+        case VENOM_INTERACTION_VOICE_OR_MUSIC: {
+            unsigned long now_ms = millis();
+            if (now_ms - last_music_mem_ms < 4000UL) return;
+            last_music_mem_ms = now_ms;
+            memory.gentle_ema   = std::min(1.0f, memory.gentle_ema + 0.15f);
+            memory.activity_ema = std::min(1.0f, memory.activity_ema + 0.12f);
+            break;
+        }
+        case VENOM_INTERACTION_SINGLE_TAP:
+        case VENOM_INTERACTION_DOUBLE_TAP:
+            memory.gentle_ema   = std::min(1.0f, memory.gentle_ema + 0.15f);
+            memory.activity_ema = std::min(1.0f, memory.activity_ema + 0.12f);
+            break;
+        case VENOM_INTERACTION_MULTI_TAP_IRRITATE:
+        case VENOM_INTERACTION_VIOLENT_SHAKE:
+            memory.rough_ema    = std::min(1.0f, memory.rough_ema + 0.25f);
+            memory.activity_ema = std::min(1.0f, memory.activity_ema + 0.20f);
+            break;
+        default:
+            break;
+    }
+}
+
 const VenomStudentOutput& VenomStudentNet::infer(const VenomStudentInput &in) {
     float x_raw[VENOM_INPUT_DIM];
     for (int i = 0; i < VENOM_INPUT_DIM; ++i) {
         x_raw[i] = 0.0f;
     }
 
+    // 用长期记忆对慢变量做推理前偏置调制
+    float mem_attach_target = std::max(0.0f, std::min(1.0f, 0.3f + 0.6f * memory.gentle_ema - 0.5f * memory.rough_ema));
+    float eff_attachment    = in.attachment * 0.6f + mem_attach_target * 0.4f;
+    float eff_stress        = std::max(in.stress, 0.35f * memory.rough_ema);
+    float eff_habituation   = std::min(1.0f, in.habituation + 0.4f * memory.activity_ema);
+    float eff_boredom       = (memory.activity_ema < 0.05f) ? std::min(1.0f, in.boredom + 0.20f) : in.boredom;
+
     x_raw[0]  = std::max(0.0f, std::min(1.0f, in.energy));
-    x_raw[1]  = std::max(0.0f, std::min(1.0f, in.stress));
+    x_raw[1]  = std::max(0.0f, std::min(1.0f, eff_stress));
     x_raw[2]  = std::max(0.0f, std::min(1.0f, in.curiosity));
     x_raw[3]  = std::max(0.0f, std::min(1.0f, in.comfort));
-    x_raw[4]  = std::max(0.0f, std::min(1.0f, in.attachment));
+    x_raw[4]  = std::max(0.0f, std::min(1.0f, eff_attachment));
     x_raw[5]  = std::max(0.0f, std::min(1.0f, in.fatigue));
-    x_raw[6]  = std::max(0.0f, std::min(1.0f, in.boredom));
-    x_raw[7]  = std::max(0.0f, std::min(1.0f, in.habituation));
+    x_raw[6]  = std::max(0.0f, std::min(1.0f, eff_boredom));
+    x_raw[7]  = std::max(0.0f, std::min(1.0f, eff_habituation));
     x_raw[8]  = std::max(0.0f, std::min(1.0f, in.microphone_level));
     x_raw[9]  = std::max(0.0f, std::min(1.0f, in.imu_intensity));
     x_raw[10] = std::max(0.0f, std::min(1.0f, in.device_stability));

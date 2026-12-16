@@ -164,10 +164,11 @@ static HapticController haptics;
 
 // 毒液养成状态 NVS 持久化 (90s 低频 + 变化阈值保护 Flash)
 struct SavedVenomState {
-    uint32_t magic = 0x56454E31; // "VEN1"
+    uint32_t magic = 0x56454E32; // "VEN2"
     float phys_energy, phys_stress, phys_curiosity, phys_comfort, phys_attachment, phys_boredom;
     float drv_threat, drv_arousal, drv_curiosity, drv_comfort, drv_energy, drv_fatigue, drv_attachment, drv_habituation;
     float rel_trust, rel_resentment, rel_openness;
+    float mem_gentle_ema, mem_rough_ema, mem_activity_ema;
 };
 
 static SavedVenomState last_saved_state;
@@ -181,7 +182,7 @@ static void loadVenomState() {
     size_t len = p.getBytes("blob", &s, sizeof(s));
     p.end();
 
-    if (len == sizeof(SavedVenomState) && s.magic == 0x56454E31) {
+    if (len == sizeof(SavedVenomState) && s.magic == 0x56454E32) {
         physiology.setEnergy(s.phys_energy);
         physiology.setStress(s.phys_stress);
         physiology.setCuriosity(s.phys_curiosity);
@@ -201,6 +202,11 @@ static void loadVenomState() {
         dr.habituation = s.drv_habituation;
 
         relationship.restoreState(s.rel_trust, s.rel_resentment, s.rel_openness);
+
+        VenomLongTermMemory &mem = ai.getMutableStudentNet().getMutableMemory();
+        mem.gentle_ema   = s.mem_gentle_ema;
+        mem.rough_ema    = s.mem_rough_ema;
+        mem.activity_ema = s.mem_activity_ema;
 
         last_saved_state = s;
         has_saved_state = true;
@@ -232,6 +238,10 @@ static void saveVenomStateIfNeeded() {
     cur.rel_trust       = relationship.getTrust();
     cur.rel_resentment  = relationship.getResentment();
     cur.rel_openness    = relationship.getSocialOpenness();
+    const VenomLongTermMemory &mem = ai.getStudentNet().getMemory();
+    cur.mem_gentle_ema   = mem.gentle_ema;
+    cur.mem_rough_ema    = mem.rough_ema;
+    cur.mem_activity_ema = mem.activity_ema;
 
     if (has_saved_state) {
         float diff = std::fabs(cur.phys_energy - last_saved_state.phys_energy)
@@ -522,10 +532,23 @@ void loop() {
             portal.stop();
             Serial.println(">>> [Portal] BtnA pressed: Exited WebConfigPortal.");
         } else {
-            // 正常状态下按 BtnA，注入高压力/低舒适刺激，由小模型自然决策是否暴躁撞玻璃
+            // 正常状态下按 BtnA，注入高压力/低舒适刺激，并直接触发一次 Impact Physics 撞击测试
             ai.triggerJolt(skeleton, metaballs, 1.2f);
             ai.triggerAgitationStimulus(physiology, skeleton, tentacles);
             haptics.trigger(HAPTIC_JOLT_DOUBLE);
+
+            float hx, hy, cx, cy;
+            skeleton.getHeadPos(hx, hy);
+            skeleton.getCenterPos(cx, cy);
+            float dx = hx - cx;
+            float dy = hy - cy;
+            if (std::abs(dx) < 1.0f && std::abs(dy) < 1.0f) {
+                dx = 0.0f;
+                dy = -1.0f;
+            }
+            if (impact_physics.trigger(dx, dy, hx, hy, 1.25f)) {
+                Serial.printf(">>> [ImpactPhysics] Triggered by BtnA! target=(%.1f, %.1f)\n", hx, hy);
+            }
         }
     }
 

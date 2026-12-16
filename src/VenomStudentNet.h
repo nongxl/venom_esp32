@@ -3,6 +3,12 @@
 #include "venom_model_weights.h"
 #include "config.h"
 
+struct VenomLongTermMemory {
+    float gentle_ema   = 0.0f; // 温柔互动记忆 [0, 1]
+    float rough_ema    = 0.0f; // 粗暴刺激记忆 [0, 1]
+    float activity_ema = 0.0f; // 近期整体活跃度 [0, 1]
+};
+
 struct VenomStudentOutput {
     VenomEmotionalState emotion = VENOM_EMOTION_CALM;
     VenomDesire desire          = VENOM_DESIRE_OBSERVE;
@@ -58,11 +64,18 @@ public:
         return true;
     }
 
+    void updateMemoryDecay(float dt_sec);
+    void recordMemoryEvent(VenomRecentInteraction evt);
+    const VenomLongTermMemory& getMemory() const { return memory; }
+    VenomLongTermMemory& getMutableMemory() { return memory; }
+
     static VenomBehavior mapStateToBehavior(int creature_state);
     static VenomEmotionalState mapEmotionToModel(EmotionState emo, float attachment);
 
 private:
     VenomStudentOutput last_output;
+    VenomLongTermMemory memory;
+    unsigned long last_music_mem_ms = 0;
     unsigned long last_spoken_ms = 0;
     bool has_spoken_once = false;
     VenomBehavior last_spoken_behavior = VENOM_BEHAVIOR_OBSERVE;

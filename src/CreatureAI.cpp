@@ -538,6 +538,7 @@ void CreatureAI::triggerStartle(float intensity, SkeletonSystem *skeleton, Tenta
     recent_interaction = VENOM_INTERACTION_VIOLENT_SHAKE;
     recent_interaction_timer = 5.0f;
     time_since_last_action = 0.0f;
+    student_net.recordMemoryEvent(VENOM_INTERACTION_VIOLENT_SHAKE);
     neural_core.triggerSuddenMotion(intensity);
 
     // 习惯化阻尼与拦截：
@@ -606,6 +607,7 @@ void CreatureAI::triggerAgitationStimulus(PhysiologySystem &phys, SkeletonSystem
     recent_interaction = VENOM_INTERACTION_MULTI_TAP_IRRITATE;
     recent_interaction_timer = 6.0f;
     time_since_last_action = 0.0f;
+    student_net.recordMemoryEvent(VENOM_INTERACTION_MULTI_TAP_IRRITATE);
     interaction_wake_timer = 40.0f;
 
     float hx, hy;
@@ -1478,6 +1480,7 @@ void CreatureAI::update(float dt, SkeletonSystem &skeleton, MetaballSystem &meta
     neural_core.update(dt, current_perception);
 
     // 交互计时与长时间冷落判定
+    student_net.updateMemoryDecay(dt);
     time_since_last_action += dt;
     if (recent_interaction_timer > 0.0f) {
         recent_interaction_timer -= dt;
@@ -1493,6 +1496,7 @@ void CreatureAI::update(float dt, SkeletonSystem &skeleton, MetaballSystem &meta
         recent_interaction = VENOM_INTERACTION_VOICE_OR_MUSIC;
         recent_interaction_timer = 4.0f;
         time_since_last_action = 0.0f;
+        student_net.recordMemoryEvent(VENOM_INTERACTION_VOICE_OR_MUSIC);
     }
 
     // 用端侧小模型输出的连续动作参数调制物理运动意图，并挂钩动态能量消耗
@@ -1624,6 +1628,7 @@ void CreatureAI::handleSingleTap(FluidSymbolSystem &symbols, ExpressionLayer &ex
     recent_interaction = VENOM_INTERACTION_SINGLE_TAP;
     recent_interaction_timer = 5.0f;
     time_since_last_action = 0.0f;
+    student_net.recordMemoryEvent(VENOM_INTERACTION_SINGLE_TAP);
     neural_core.triggerTouchContact(0.7f);
     interaction_wake_timer = 35.0f; // 注入 35 秒互动活跃保鲜期
     if (isSleeping()) {
@@ -1655,6 +1660,7 @@ void CreatureAI::handleDoubleTap(FluidSymbolSystem &symbols, ExpressionLayer &ex
     recent_interaction = VENOM_INTERACTION_DOUBLE_TAP;
     recent_interaction_timer = 6.0f;
     time_since_last_action = 0.0f;
+    student_net.recordMemoryEvent(VENOM_INTERACTION_DOUBLE_TAP);
     neural_core.triggerTouchContact(1.0f);
     neural_core.triggerPositiveInteraction(0.08f);
     interaction_wake_timer = 45.0f; // 双击注入 45 秒高能互动保鲜期，绝对禁止秒睡
@@ -1742,6 +1748,7 @@ void CreatureAI::handleMultiTapIrritate(FluidSymbolSystem &symbols, ExpressionLa
     recent_interaction = VENOM_INTERACTION_MULTI_TAP_IRRITATE;
     recent_interaction_timer = 6.0f;
     time_since_last_action = 0.0f;
+    student_net.recordMemoryEvent(VENOM_INTERACTION_MULTI_TAP_IRRITATE);
     interaction_wake_timer = 40.0f;
     is_sleep_peeking = false;
     sleep_peek_timer = 0.0f;

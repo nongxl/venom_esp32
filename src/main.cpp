@@ -23,6 +23,7 @@
 #include "DisplayGlitch.h"
 #include "GlassBreach.h"
 #include "TendrilBreakthrough.h"
+#include "BreachBehavior.h"
 
 // ─────────────────────────────────────────────────────────────
 //  系统全局实例
@@ -49,6 +50,7 @@ static CrackSystem        crack_system;
 static DisplayGlitch      display_glitch;
 static GlassBreach        glass_breach;
 static TendrilBreakthrough tendril_breakthrough;
+static BreachBehavior     breach_behavior;
 
 // IMU 低通滤波值
 static float imu_lpf_x = 0.0f;
@@ -910,11 +912,13 @@ void loop() {
         crack_system.onImpact(hit_ev);
         display_glitch.trigger(hit_ev);
         glass_breach.onImpact(hit_ev, crack_system);
+        breach_behavior.notifyImpact();
     }
     crack_system.update(dt);
     display_glitch.update(dt);
     glass_breach.update(dt);
     tendril_breakthrough.update(dt, skeleton, glass_breach, ai.isStartled());
+    breach_behavior.update(dt, ai, skeleton, crack_system, glass_breach, impact_physics, tendril_breakthrough);
 
     // 10. 骨架动力学更新 (注入低频重音脉动、节拍鼓包与音乐听歌点头律动)
     float crawl_bx, crawl_by;
@@ -988,6 +992,7 @@ void loop() {
     tendril_breakthrough.drawForeground(canvas);
     display_glitch.apply(canvas);
     impact_physics.drawDebug(canvas);
+    breach_behavior.drawDebug(canvas);
     canvas.pushSprite(0, 0);
 
     delay(2);

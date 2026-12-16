@@ -18,6 +18,7 @@
 #include "WebConfigPortal.h"
 #include "PreyBugSystem.h"
 #include "PredatorSystem.h"
+#include "ImpactPhysics.h"
 
 // ─────────────────────────────────────────────────────────────
 //  系统全局实例
@@ -39,6 +40,7 @@ static Renderer           renderer;
 static WebConfigPortal    portal;
 static PreyBugSystem      prey_bugs;
 static PredatorSystem     predator;
+static ImpactPhysics      impact_physics;
 
 // IMU 低通滤波值
 static float imu_lpf_x = 0.0f;
@@ -857,7 +859,21 @@ void loop() {
         renderer.triggerGlassImpact(glass_hx, glass_hy);
         haptics.trigger(HAPTIC_SPLAT);
         metaballs.triggerSpikeBurst(8, 1.5f);
+
+        // 同步触发 Impact Physics 物理撞击形变与回弹
+        float cx, cy;
+        skeleton.getCenterPos(cx, cy);
+        float dx = glass_hx - cx;
+        float dy = glass_hy - cy;
+        if (std::abs(dx) < 1.0f && std::abs(dy) < 1.0f) {
+            dx = 0.0f;
+            dy = -1.0f;
+        }
+        impact_physics.trigger(dx, dy, glass_hx, glass_hy, 1.25f);
     }
+
+    // 9.2 更新撞击物理状态机 (PREPARE -> CHARGING -> IMPACT -> COMPRESSION -> REBOUND -> SETTLE)
+    impact_physics.update(dt, skeleton, &metaballs);
 
     // 10. 骨架动力学更新 (注入低频重音脉动、节拍鼓包与音乐听歌点头律动)
     float crawl_bx, crawl_by;
@@ -875,7 +891,8 @@ void loop() {
                     physiology.getNeuroTension(), physiology.getSpikeIntensity(),
                     dynamic_resp, is_upside_down,
                     spec_bands,
-                    &ai.getMotorIntent());
+                    &ai.getMotorIntent(),
+                    &impact_physics);
 
     // 10.1 撞击“啪嗒”事件检测与触觉/飞溅联动 (Sticky Splat Feedback)
     float imp_spd, hit_x, hit_y;
@@ -915,6 +932,7 @@ void loop() {
     renderer.render(skeleton, metaballs, eye, tentacles, ai, physiology,
                     voronoi, fluid_symbols, relationship, expression, v3_state, current_fps,
                     &prey_bugs, &predator);
+    impact_physics.drawDebug(canvas);
     canvas.pushSprite(0, 0);
 
     delay(2);

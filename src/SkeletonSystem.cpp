@@ -1,5 +1,6 @@
 #include "SkeletonSystem.h"
 #include "NeuralDrive.h"
+#include "ImpactPhysics.h"
 #include <cmath>
 #include <algorithm>
 
@@ -642,7 +643,8 @@ void SkeletonSystem::update(float dt, float gravity_x, float gravity_y,
                             float neuro_tension, float spike_intensity,
                             float respiration, bool is_upside_down,
                             const float *spectrum_bands,
-                            const MotorIntent *motor_intent) {
+                            const MotorIntent *motor_intent,
+                            const ImpactPhysics *impact) {
     active_motor_intent = motor_intent;
 
     // Node 0 冲量传导 (Section 10：冲量直接注入前导节点 Node 0，Node 1~4 依靠弹簧质量网络产生自然物理波动)
@@ -787,6 +789,15 @@ void SkeletonSystem::update(float dt, float gravity_x, float gravity_y,
             float seg_weight = (i == 0) ? 0.40f : ((i == 1) ? 0.75f : ((i == 2) ? 0.65f : 0.40f));
             flat_x *= (1.0f + (squash_mod - 1.0f) * seg_weight);
             flat_y *= (1.0f + (elong_mod - 1.0f) * seg_weight);
+        }
+
+        // 叠加 ImpactPhysics 局部撞击压缩与横向扩张形变
+        if (impact && impact->isActive()) {
+            const ImpactNodeDeform &def = impact->getNodeDeform(i);
+            flat_x *= def.scale_x;
+            flat_y *= def.scale_y;
+            n.bleb_offset_x += def.offset_x * std::min(1.0f, dt * 18.0f);
+            n.bleb_offset_y += def.offset_y * std::min(1.0f, dt * 18.0f);
         }
 
         // 约束自然形变范围，杜绝尖耸高拱与极度压扁

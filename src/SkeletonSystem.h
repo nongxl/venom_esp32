@@ -24,6 +24,7 @@ struct SkeletonNode {
 };
 
 struct MotorIntent;
+class ImpactPhysics;
 
 class SkeletonSystem {
 public:
@@ -35,7 +36,8 @@ public:
                 float neuro_tension, float spike_intensity,
                 float respiration, bool is_upside_down,
                 const float *spectrum_bands = nullptr,
-                const MotorIntent *motor_intent = nullptr);
+                const MotorIntent *motor_intent = nullptr,
+                const ImpactPhysics *impact = nullptr);
 
     void applyImpulse(float ix, float iy);
     void triggerSlingThrow(float dir_x, float dir_y, float speed);

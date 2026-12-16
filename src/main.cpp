@@ -894,10 +894,9 @@ void loop() {
     ai.updateSensors(raw_ax, raw_ay, raw_az, physiology, btn_a_pressed, &skeleton, &tentacles);
     ai.update(dt, skeleton, metaballs, tentacles, physiology, relationship, expression, v3_state, &prey_bugs, &fluid_symbols);
 
-    // 9.1 暴躁撞击屏幕玻璃破裂事件消费 (仅保留原有 Renderer 效果，不再由 Multi-Tap 误触引发物理撞屏)
+    // 9.1 暴躁撞击屏幕玻璃破裂事件消费 (已交由 ImpactPhysics -> CrackSystem / GlassBreach 统一处理，不再由 Multi-Tap 直接画旧版裂纹)
     float glass_hx, glass_hy;
     if (ai.checkAndConsumeGlassImpactEvent(glass_hx, glass_hy)) {
-        renderer.triggerGlassImpact(glass_hx, glass_hy);
         haptics.trigger(HAPTIC_SPLAT);
         metaballs.triggerSpikeBurst(8, 1.5f);
     }

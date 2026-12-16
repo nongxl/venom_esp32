@@ -808,18 +808,13 @@ void loop() {
     if (v3_state.has_new_update) {
         relationship.applyDeltas(v3_state.trust_delta, v3_state.resentment_delta, v3_state.social_openness);
     }
-    const VenomStudentOutput &stu_mon = ai.getStudentNet().getLastOutput();
-    if (stu_mon.valid && stu_mon.should_speak && stu_mon.monologue_text != nullptr) {
-        static unsigned long last_consumed_mon_ms = 0;
-        static const char* last_consumed_ptr = nullptr;
-        if (stu_mon.monologue_text != last_consumed_ptr || millis() - last_consumed_mon_ms > 500UL) {
-            last_consumed_ptr = stu_mon.monologue_text;
-            last_consumed_mon_ms = millis();
-            strncpy(v3_state.notes, stu_mon.monologue_text, sizeof(v3_state.notes) - 1);
-            v3_state.notes[sizeof(v3_state.notes) - 1] = '\0';
-            v3_state.has_new_update = true;
-            Serial.printf("[StudentNet Monologue #%d] \"%s\"\n", stu_mon.monologue_id, stu_mon.monologue_text);
-        }
+    int mon_id = -1;
+    const char *mon_text = nullptr;
+    if (ai.getMutableStudentNet().consumeMonologue(mon_id, mon_text)) {
+        strncpy(v3_state.notes, mon_text, sizeof(v3_state.notes) - 1);
+        v3_state.notes[sizeof(v3_state.notes) - 1] = '\0';
+        v3_state.has_new_update = true;
+        Serial.printf("[StudentNet Monologue #%d] \"%s\"\n", mon_id, mon_text);
     }
 
     // 6. 生理与关系系统更新

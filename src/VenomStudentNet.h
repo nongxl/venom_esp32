@@ -50,6 +50,13 @@ public:
     bool runSelfTest();
     const VenomStudentOutput& infer(const VenomStudentInput &input);
     const VenomStudentOutput& getLastOutput() const { return last_output; }
+    bool consumeMonologue(int &out_id, const char* &out_text) {
+        if (!last_output.valid || !last_output.should_speak || !last_output.monologue_text) return false;
+        last_output.should_speak = false;
+        out_id = last_output.monologue_id;
+        out_text = last_output.monologue_text;
+        return true;
+    }
 
     static VenomBehavior mapStateToBehavior(int creature_state);
     static VenomEmotionalState mapEmotionToModel(EmotionState emo, float attachment);

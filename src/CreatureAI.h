@@ -117,6 +117,7 @@ public:
     NeuralDrive& getNeuralCore() { return neural_core; }
     const MotorIntent& getMotorIntent() const { return neural_core.getMotorIntent(); }
     const VenomStudentNet& getStudentNet() const { return student_net; }
+    VenomStudentNet& getMutableStudentNet() { return student_net; }
 
     // 暴躁撞击玻璃裂纹事件消费接口
     bool checkAndConsumeGlassImpactEvent(float &ix, float &iy) {

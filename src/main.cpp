@@ -21,6 +21,7 @@
 #include "ImpactPhysics.h"
 #include "CrackSystem.h"
 #include "DisplayGlitch.h"
+#include "GlassBreach.h"
 
 // ─────────────────────────────────────────────────────────────
 //  系统全局实例
@@ -45,6 +46,7 @@ static PredatorSystem     predator;
 static ImpactPhysics      impact_physics;
 static CrackSystem        crack_system;
 static DisplayGlitch      display_glitch;
+static GlassBreach        glass_breach;
 
 // IMU 低通滤波值
 static float imu_lpf_x = 0.0f;
@@ -905,9 +907,11 @@ void loop() {
     if (impact_physics.checkAndConsumeContactEvent(hit_ev)) {
         crack_system.onImpact(hit_ev);
         display_glitch.trigger(hit_ev);
+        glass_breach.onImpact(hit_ev, crack_system);
     }
     crack_system.update(dt);
     display_glitch.update(dt);
+    glass_breach.update(dt);
 
     // 10. 骨架动力学更新 (注入低频重音脉动、节拍鼓包与音乐听歌点头律动)
     float crawl_bx, crawl_by;
@@ -976,6 +980,7 @@ void loop() {
                     voronoi, fluid_symbols, relationship, expression, v3_state, current_fps,
                     &prey_bugs, &predator);
     crack_system.draw(canvas);
+    glass_breach.draw(canvas);
     display_glitch.apply(canvas);
     impact_physics.drawDebug(canvas);
     canvas.pushSprite(0, 0);

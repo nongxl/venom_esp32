@@ -238,3 +238,22 @@ int GlassBreach::getActiveShardCount() const {
     }
     return c;
 }
+
+bool GlassBreach::findBestBreachedHole(int &out_idx, float &out_avg_r) const {
+    int best = -1;
+    float best_r = 0.0f;
+    for (int i = 0; i < MAX_GLASS_HOLES; ++i) {
+        if (!holes[i].active || holes[i].stage != BREACH_BREACHED) continue;
+        float sum = 0.0f;
+        for (int v = 0; v < HOLE_VERTICES; ++v) sum += holes[i].radii[v];
+        float avg = sum / (float)HOLE_VERTICES;
+        if (avg >= 10.0f && avg > best_r) {
+            best_r = avg;
+            best = i;
+        }
+    }
+    if (best < 0) return false;
+    out_idx = best;
+    out_avg_r = best_r;
+    return true;
+}

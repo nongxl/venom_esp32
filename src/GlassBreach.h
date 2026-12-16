@@ -63,6 +63,13 @@ public:
     int getActiveShardCount() const;
     float getLastDamageScore() const { return last_damage_score; }
 
+    // 为 Phase 5 TendrilBreakthrough 提供只读洞口查询
+    const GlassHole* getHole(int idx) const {
+        if (idx < 0 || idx >= MAX_GLASS_HOLES) return nullptr;
+        return holes[idx].active ? &holes[idx] : nullptr;
+    }
+    bool findBestBreachedHole(int &out_idx, float &out_avg_r) const;
+
 private:
     GlassHole holes[MAX_GLASS_HOLES];
     GlassShard shards[MAX_GLASS_SHARDS];

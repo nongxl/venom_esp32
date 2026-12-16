@@ -22,6 +22,7 @@
 #include "CrackSystem.h"
 #include "DisplayGlitch.h"
 #include "GlassBreach.h"
+#include "TendrilBreakthrough.h"
 
 // ─────────────────────────────────────────────────────────────
 //  系统全局实例
@@ -47,6 +48,7 @@ static ImpactPhysics      impact_physics;
 static CrackSystem        crack_system;
 static DisplayGlitch      display_glitch;
 static GlassBreach        glass_breach;
+static TendrilBreakthrough tendril_breakthrough;
 
 // IMU 低通滤波值
 static float imu_lpf_x = 0.0f;
@@ -912,6 +914,7 @@ void loop() {
     crack_system.update(dt);
     display_glitch.update(dt);
     glass_breach.update(dt);
+    tendril_breakthrough.update(dt, skeleton, glass_breach, ai.isStartled());
 
     // 10. 骨架动力学更新 (注入低频重音脉动、节拍鼓包与音乐听歌点头律动)
     float crawl_bx, crawl_by;
@@ -980,7 +983,9 @@ void loop() {
                     voronoi, fluid_symbols, relationship, expression, v3_state, current_fps,
                     &prey_bugs, &predator);
     crack_system.draw(canvas);
+    tendril_breakthrough.drawBackground(canvas);
     glass_breach.draw(canvas);
+    tendril_breakthrough.drawForeground(canvas);
     display_glitch.apply(canvas);
     impact_physics.drawDebug(canvas);
     canvas.pushSprite(0, 0);

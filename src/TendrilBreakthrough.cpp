@@ -62,7 +62,7 @@ void TendrilBreakthrough::update(float dt, const SkeletonSystem &skeleton, const
         tb.wave_phase = 0.0f;
         tb.target_offset_x = 18.0f;
         tb.target_offset_y = 14.0f;
-        trigger_cooldown = is_agitated ? 1.5f : 3.2f;
+        trigger_cooldown = is_agitated ? 5.0f : 8.5f;
     }
 
     float cx, cy;
@@ -122,24 +122,21 @@ void TendrilBreakthrough::update(float dt, const SkeletonSystem &skeleton, const
                 break;
         }
 
-        // 计算各节点坐标与虚拟深度 Z（根部在 Venom，中段穿过洞口 Z=0，末端伸向屏幕前方 Z>0）
-        float tip_x = hole->cx + tb.target_offset_x * tb.reach_progress + std::sin(tb.wave_phase) * 9.0f * tb.reach_progress;
-        float tip_y = hole->cy + tb.target_offset_y * tb.reach_progress + std::cos(tb.wave_phase * 0.8f) * 7.0f * tb.reach_progress;
+        // 计算沿 root -> hole 方向的笔直延伸（不在洞口弯折）
+        float dir_x = hole->cx - root_x;
+        float dir_y = hole->cy - root_y;
+        float d_len = std::sqrt(dir_x * dir_x + dir_y * dir_y);
+        if (d_len < 1.0f) { dir_x = 0.0f; dir_y = -1.0f; }
+        else { dir_x /= d_len; dir_y /= d_len; }
+
+        float ext_dist = 24.0f * tb.reach_progress;
+        float tip_x = hole->cx + dir_x * ext_dist;
+        float tip_y = hole->cy + dir_y * ext_dist;
 
         for (int s = 0; s < TENDRIL_SEGMENTS; ++s) {
             float u = (float)s / (float)(TENDRIL_SEGMENTS - 1);
-            // 前半段从 Venom 头部连向洞口，后半段从洞口伸向屏幕前方
-            float x, y;
-            if (u < 0.45f) {
-                float k = u / 0.45f;
-                x = root_x + (hole->cx - root_x) * k;
-                y = root_y + (hole->cy - root_y) * k;
-            } else {
-                float k = (u - 0.45f) / 0.55f;
-                float sway = std::sin(tb.wave_phase - u * 2.5f) * 4.5f * k * tb.reach_progress;
-                x = hole->cx + (tip_x - hole->cx) * k + sway;
-                y = hole->cy + (tip_y - hole->cy) * k + sway * 0.5f;
-            }
+            float x = root_x + (tip_x - root_x) * u;
+            float y = root_y + (tip_y - root_y) * u;
 
             // 虚拟深度：根部 -0.8，穿过洞口处随 reach_progress 越过 0.0，末端最高 +1.25
             float z = -0.8f + (u * 1.45f + tb.reach_progress * 1.25f - 0.65f);

@@ -526,9 +526,14 @@ void loop() {
                 portal.setBlockingScreen(!portal.isBlockingScreen());
                 Serial.printf(">>> [BTN] Short Click (%lu ms): Toggled Portal Screen to %d\n", press_dur, portal.isBlockingScreen());
             } else {
-                // 正常毒液状态下：短按 100% 切换数据面板 (Mode 0 -> 1 -> 2 -> 0)
+                // 正常毒液状态下：短按切换数据面板，并修复屏幕裂痕与破洞
                 renderer.toggleHUD();
-                Serial.printf(">>> [BTN] Short Click (%lu ms): Toggled HUD to Mode %d\n", press_dur, renderer.getHUDMode());
+                crack_system.reset();
+                glass_breach.reset();
+                display_glitch.reset();
+                tendril_breakthrough.reset();
+                breach_behavior.reset();
+                Serial.printf(">>> [BTN] Short Click (%lu ms): Toggled HUD to Mode %d & Repaired Screen!\n", press_dur, renderer.getHUDMode());
             }
             haptics.trigger(HAPTIC_TICK); // 清脆微触感
         }
@@ -953,14 +958,17 @@ void loop() {
                 float sp_vy = ((rand() % 80) - 40) * 0.08f;
                 metaballs.spawnDroplet(hit_x + sp_vx * 2.0f, hit_y + sp_vy * 2.0f, sp_vx, sp_vy, 2.5f, true);
             }
-            // 边缘高速撞击同步触发 Display Glitch
-            ImpactSurface edge = FRONT_SURFACE;
-            if (hit_x <= 24.0f) edge = LEFT_EDGE;
-            else if (hit_x >= (float)SCREEN_W - 24.0f) edge = RIGHT_EDGE;
-            else if (hit_y <= 20.0f) edge = TOP_EDGE;
-            else if (hit_y >= (float)SCREEN_H - 20.0f) edge = BOTTOM_EDGE;
-            if (edge != FRONT_SURFACE) {
-                display_glitch.triggerEdge(edge, (int16_t)hit_x, (int16_t)hit_y, std::min(1.8f, imp_spd / 90.0f));
+            // 边缘高速撞击同步触发 Display Glitch（必须达到速度阈值才触发，且强度与速度关联）
+            if (imp_spd >= 65.0f) {
+                ImpactSurface edge = FRONT_SURFACE;
+                if (hit_x <= 24.0f) edge = LEFT_EDGE;
+                else if (hit_x >= (float)SCREEN_W - 24.0f) edge = RIGHT_EDGE;
+                else if (hit_y <= 20.0f) edge = TOP_EDGE;
+                else if (hit_y >= (float)SCREEN_H - 20.0f) edge = BOTTOM_EDGE;
+                if (edge != FRONT_SURFACE) {
+                    float glitch_str = std::max(0.4f, std::min(2.0f, (imp_spd - 45.0f) / 65.0f));
+                    display_glitch.triggerEdge(edge, (int16_t)hit_x, (int16_t)hit_y, glitch_str);
+                }
             }
         }
     }

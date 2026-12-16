@@ -106,6 +106,18 @@ static const char* const MONOLOGUE_VARIANTS[18][4] = {
 };
 #endif
 
+bool VenomStudentNet::isInRecentMonologues(int id) const {
+    for (int i = 0; i < RECENT_MON_CAP; ++i) {
+        if (recent_monologue_ids[i] == id) return true;
+    }
+    return false;
+}
+
+void VenomStudentNet::pushRecentMonologue(int id) {
+    recent_monologue_ids[recent_mon_head] = id;
+    recent_mon_head = (recent_mon_head + 1) % RECENT_MON_CAP;
+}
+
 const VenomStudentOutput& VenomStudentNet::infer(const VenomStudentInput &in) {
     float x_raw[VENOM_INPUT_DIM];
     for (int i = 0; i < VENOM_INPUT_DIM; ++i) {
@@ -150,34 +162,62 @@ const VenomStudentOutput& VenomStudentNet::infer(const VenomStudentInput &in) {
 #ifdef VENOM_NUM_MONOLOGUES
     venom_student_infer_with_monologue(x_raw, &out_emo, &out_des, &out_beh, last_output.action_params, out_mon_top3);
     VenomBehavior pred_beh = (VenomBehavior)out_beh;
-    int chosen_mon = -1;
-    // 1. 优先从 Top-3 中选出既通过行为门控、又与上一句不重复的独白
-    for (int k = 0; k < 3; ++k) {
-        int cand = out_mon_top3[k];
-        if (cand >= 0 && cand < VENOM_NUM_MONOLOGUES && isMonologueAllowedForBehavior(cand, pred_beh)) {
-            if (!last_output.valid || cand != last_output.monologue_id) {
+    VenomEmotionalState pred_emo = (VenomEmotionalState)out_emo;
+    for (int k = 0; k < 3; ++k) last_output.monologue_top3[k] = out_mon_top3[k];
+
+    bool is_urgent_interaction =
+        (in.recent_interaction == VENOM_INTERACTION_SINGLE_TAP ||
+         in.recent_interaction == VENOM_INTERACTION_DOUBLE_TAP ||
+         in.recent_interaction == VENOM_INTERACTION_MULTI_TAP_IRRITATE ||
+         in.recent_interaction == VENOM_INTERACTION_VIOLENT_SHAKE);
+
+    unsigned long now_ms = millis();
+    bool cooldown_ok = (!has_spoken_once) || (now_ms - last_spoken_ms >= 40000UL);
+    bool state_changed = (!has_spoken_once) || (pred_beh != last_spoken_behavior) || (pred_emo != last_spoken_emotion);
+
+    last_output.should_speak = false;
+
+    // 门控 1 & 2：非突发交互时，必须同时满足冷却结束 (40s) 且行为或情绪发生变化
+    if (is_urgent_interaction || (cooldown_ok && state_changed)) {
+        int chosen_mon = -1;
+        // 门控 3：从 Top-3 中选出既通过行为门控、又不在最近 4 句历史中的独白
+        for (int k = 0; k < 3; ++k) {
+            int cand = out_mon_top3[k];
+            if (cand >= 0 && cand < VENOM_NUM_MONOLOGUES &&
+                isMonologueAllowedForBehavior(cand, pred_beh) &&
+                !isInRecentMonologues(cand)) {
                 chosen_mon = cand;
                 break;
             }
-            if (chosen_mon == -1) chosen_mon = cand;
         }
-    }
-    // 2. 若 Top-3 均不匹配当前行为，则回退到该行为专属的安全独白
-    if (chosen_mon < 0 || chosen_mon >= VENOM_NUM_MONOLOGUES) {
-        chosen_mon = fallbackMonologueForBehavior(pred_beh);
-    }
-    last_output.monologue_id = chosen_mon;
-    for (int k = 0; k < 3; ++k) last_output.monologue_top3[k] = out_mon_top3[k];
-    if (chosen_mon >= 0 && chosen_mon < 18) {
-        static int last_variant_idx = -1;
-        int var_idx = rand() % 4;
-        if (var_idx == last_variant_idx) {
-            var_idx = (var_idx + 1 + (rand() % 3)) % 4;
+        // 突发交互时若 Top-3 均在近期历史中，允许回退到行为专属独白
+        if (chosen_mon < 0 && is_urgent_interaction) {
+            int fb = fallbackMonologueForBehavior(pred_beh);
+            if (!isInRecentMonologues(fb) || !has_spoken_once) {
+                chosen_mon = fb;
+            }
         }
-        last_variant_idx = var_idx;
-        last_output.monologue_text = MONOLOGUE_VARIANTS[chosen_mon][var_idx];
-    } else {
-        last_output.monologue_text = VENOM_MONOLOGUE_TEXTS[chosen_mon];
+
+        if (chosen_mon >= 0 && chosen_mon < VENOM_NUM_MONOLOGUES) {
+            last_output.monologue_id = chosen_mon;
+            if (chosen_mon < 18) {
+                static int last_variant_idx = -1;
+                int var_idx = rand() % 4;
+                if (var_idx == last_variant_idx) {
+                    var_idx = (var_idx + 1 + (rand() % 3)) % 4;
+                }
+                last_variant_idx = var_idx;
+                last_output.monologue_text = MONOLOGUE_VARIANTS[chosen_mon][var_idx];
+            } else {
+                last_output.monologue_text = VENOM_MONOLOGUE_TEXTS[chosen_mon];
+            }
+            pushRecentMonologue(chosen_mon);
+            last_spoken_ms = now_ms;
+            has_spoken_once = true;
+            last_spoken_behavior = pred_beh;
+            last_spoken_emotion = pred_emo;
+            last_output.should_speak = true;
+        }
     }
 #else
     venom_student_infer(x_raw, &out_emo, &out_des, &out_beh, last_output.action_params);

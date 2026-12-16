@@ -803,20 +803,16 @@ void loop() {
         relationship.applyDeltas(v3_state.trust_delta, v3_state.resentment_delta, v3_state.social_openness);
     }
     const VenomStudentOutput &stu_mon = ai.getStudentNet().getLastOutput();
-    if (stu_mon.valid && stu_mon.monologue_text != nullptr) {
-        static int last_mon_id = -1;
-        static CreatureState last_ai_state = STATE_IDLE;
-        CreatureState cur_ai_state = ai.getState();
-        strncpy(v3_state.notes, stu_mon.monologue_text, sizeof(v3_state.notes) - 1);
-        v3_state.notes[sizeof(v3_state.notes) - 1] = '\0';
-        // 仅在行为状态真正切换且独白内容变化时触发，完全跟随状态而非定时刷新
-        if (cur_ai_state != last_ai_state && stu_mon.monologue_id != last_mon_id) {
-            last_ai_state = cur_ai_state;
-            last_mon_id = stu_mon.monologue_id;
+    if (stu_mon.valid && stu_mon.should_speak && stu_mon.monologue_text != nullptr) {
+        static unsigned long last_consumed_mon_ms = 0;
+        static const char* last_consumed_ptr = nullptr;
+        if (stu_mon.monologue_text != last_consumed_ptr || millis() - last_consumed_mon_ms > 500UL) {
+            last_consumed_ptr = stu_mon.monologue_text;
+            last_consumed_mon_ms = millis();
+            strncpy(v3_state.notes, stu_mon.monologue_text, sizeof(v3_state.notes) - 1);
+            v3_state.notes[sizeof(v3_state.notes) - 1] = '\0';
             v3_state.has_new_update = true;
             Serial.printf("[StudentNet Monologue #%d] \"%s\"\n", stu_mon.monologue_id, stu_mon.monologue_text);
-        } else {
-            last_ai_state = cur_ai_state;
         }
     }
 

@@ -29,8 +29,8 @@ void EyeSystem::triggerBlink() {
 
 void EyeSystem::updateBlinking(float dt, bool is_sleep, bool is_sleep_peek, EmotionState emotion) {
     if (is_sleep) {
-        // 睡眠中半睁眼微眯：开合度插值到 0.45f；深睡时完全闭合 (1.0f)
-        float target_close = is_sleep_peek ? 0.45f : 1.0f;
+        // 睡眠中半睁眼微眯：开合度插值到 0.68f（困倦微眯）；深睡时完全闭合 (1.0f)
+        float target_close = is_sleep_peek ? 0.68f : 1.0f;
         eyelid_close = eyelid_close * 0.85f + target_close * 0.15f;
         return;
     }

@@ -10,6 +10,7 @@ struct VenomStudentOutput {
     int monologue_id            = 0;
     int monologue_top3[3]       = {0, 1, 2};
     const char* monologue_text  = nullptr;
+    bool should_speak           = false;
     float action_params[VENOM_NUM_ACTION_PARAMS] = {
         0.35f, // speed
         0.25f, // tension
@@ -55,4 +56,14 @@ public:
 
 private:
     VenomStudentOutput last_output;
+    unsigned long last_spoken_ms = 0;
+    bool has_spoken_once = false;
+    VenomBehavior last_spoken_behavior = VENOM_BEHAVIOR_OBSERVE;
+    VenomEmotionalState last_spoken_emotion = VENOM_EMOTION_CALM;
+    static const int RECENT_MON_CAP = 4;
+    int recent_monologue_ids[RECENT_MON_CAP] = {-1, -1, -1, -1};
+    int recent_mon_head = 0;
+
+    bool isInRecentMonologues(int id) const;
+    void pushRecentMonologue(int id);
 };

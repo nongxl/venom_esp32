@@ -39,6 +39,8 @@ const char* DisplayGlitch::getEdgeName(ImpactSurface edge) const {
 
 void DisplayGlitch::trigger(const ImpactEvent &ev) {
     if (!ev.active) return;
+    // 正面轻度撞击不触发花屏，阈值由 config.h 控制
+    if (ev.surface == FRONT_SURFACE && ev.impulse < GLITCH_FRONT_IMPULSE_MIN) return;
     triggerEdge(ev.surface, (int16_t)ev.contact_x, (int16_t)ev.contact_y, ev.impulse);
 }
 

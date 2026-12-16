@@ -117,3 +117,25 @@ static constexpr int    VIBR_PIN              = 0;
 static constexpr int    VIBR_PWM_CHANNEL      = 2;
 static constexpr int    VIBR_PWM_FREQ         = 10000;
 static constexpr int    VIBR_PWM_BITS         = 8;
+
+// ─────────────────────────────────────────────────────────────
+//  Screen Breach 屏幕撞击、裂纹、故障、破洞与穿屏可调参数
+// ─────────────────────────────────────────────────────────────
+
+// [Phase 3] 屏幕故障 (DisplayGlitch) 触发阈值
+// 边缘撞击速度阈值：低于此速度不触发花屏 (建议范围: 80.0f ~ 260.0f，越大越难触发)
+static constexpr float  GLITCH_EDGE_SPEED_THRESHOLD = 240.0f;
+// 正面撞击冲量阈值：低于此冲量不触发花屏 (建议范围: 0.80f ~ 2.00f，越大越难触发)
+static constexpr float  GLITCH_FRONT_IMPULSE_MIN    = 1.85f;
+
+// [Phase 4] 玻璃破洞 (GlassBreach) 触发阈值
+// 局部损伤评分阈值：综合冲量、裂纹密度与累计损伤 (建议范围: 0.70f ~ 2.00f，越大越难破洞)
+static constexpr float  BREACH_DAMAGE_THRESHOLD     = 1.65f;
+
+// [Phase 5] 触手穿屏 (TendrilBreakthrough) 冷却与延伸
+// 正常状态下两次穿屏间隔冷却时间 (秒) (建议范围: 3.0f ~ 15.0f)
+static constexpr float  TENDRIL_COOLDOWN_NORMAL     = 12.5f;
+// 暴躁/受惊状态下两次穿屏间隔冷却时间 (秒) (建议范围: 2.0f ~ 10.0f)
+static constexpr float  TENDRIL_COOLDOWN_AGITATED   = 8.0f;
+// 触手伸出破洞的最大长度 (像素) (建议范围: 12.0f ~ 36.0f)
+static constexpr float  TENDRIL_EXTEND_MAX_PX       = 28.0f;

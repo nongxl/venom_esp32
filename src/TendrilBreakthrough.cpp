@@ -62,7 +62,7 @@ void TendrilBreakthrough::update(float dt, const SkeletonSystem &skeleton, const
         tb.wave_phase = 0.0f;
         tb.target_offset_x = 18.0f;
         tb.target_offset_y = 14.0f;
-        trigger_cooldown = is_agitated ? 5.0f : 8.5f;
+        trigger_cooldown = is_agitated ? TENDRIL_COOLDOWN_AGITATED : TENDRIL_COOLDOWN_NORMAL;
     }
 
     float cx, cy;
@@ -129,7 +129,7 @@ void TendrilBreakthrough::update(float dt, const SkeletonSystem &skeleton, const
         if (d_len < 1.0f) { dir_x = 0.0f; dir_y = -1.0f; }
         else { dir_x /= d_len; dir_y /= d_len; }
 
-        float ext_dist = 24.0f * tb.reach_progress;
+        float ext_dist = TENDRIL_EXTEND_MAX_PX * tb.reach_progress;
         float tip_x = hole->cx + dir_x * ext_dist;
         float tip_y = hole->cy + dir_y * ext_dist;
 

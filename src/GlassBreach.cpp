@@ -126,8 +126,8 @@ void GlassBreach::onImpact(const ImpactEvent &ev, const CrackSystem &cracks) {
         return;
     }
 
-    // 2. 损伤评分达到较高阈值才形成新破洞（需裂纹密集且多次重击累积）
-    if (score >= 1.15f) {
+    // 2. 损伤评分达到阈值才形成新破洞（阈值由 config.h 控制）
+    if (score >= BREACH_DAMAGE_THRESHOLD) {
         createHole(ev.contact_x, ev.contact_y, ev.impulse);
         spawnShards(ev.contact_x, ev.contact_y, ev.dir_x, ev.dir_y, 6, ev.impulse);
     }

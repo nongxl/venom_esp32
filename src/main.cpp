@@ -894,23 +894,12 @@ void loop() {
     ai.updateSensors(raw_ax, raw_ay, raw_az, physiology, btn_a_pressed, &skeleton, &tentacles);
     ai.update(dt, skeleton, metaballs, tentacles, physiology, relationship, expression, v3_state, &prey_bugs, &fluid_symbols);
 
-    // 9.1 暴躁撞击屏幕玻璃破裂事件消费 (Stage 1 -> 2 -> 3 破洞 + 触手穿出)
+    // 9.1 暴躁撞击屏幕玻璃破裂事件消费 (仅保留原有 Renderer 效果，不再由 Multi-Tap 误触引发物理撞屏)
     float glass_hx, glass_hy;
     if (ai.checkAndConsumeGlassImpactEvent(glass_hx, glass_hy)) {
         renderer.triggerGlassImpact(glass_hx, glass_hy);
         haptics.trigger(HAPTIC_SPLAT);
         metaballs.triggerSpikeBurst(8, 1.5f);
-
-        // 同步触发 Impact Physics 物理撞击形变与回弹
-        float cx, cy;
-        skeleton.getCenterPos(cx, cy);
-        float dx = glass_hx - cx;
-        float dy = glass_hy - cy;
-        if (std::abs(dx) < 1.0f && std::abs(dy) < 1.0f) {
-            dx = 0.0f;
-            dy = -1.0f;
-        }
-        impact_physics.trigger(dx, dy, glass_hx, glass_hy, 1.25f);
     }
 
     // 9.2 更新撞击物理状态机 (PREPARE -> CHARGING -> IMPACT -> COMPRESSION -> REBOUND -> SETTLE)

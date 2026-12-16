@@ -100,6 +100,14 @@ public:
     // 调试信息绘制（不影响正式模式渲染）
     void drawDebug(M5Canvas &canvas) const;
 
+    // 接触瞬间事件消费接口（供 Phase 2 CrackSystem 订阅）
+    bool checkAndConsumeContactEvent(ImpactEvent &out_event) {
+        if (!contact_event_pending) return false;
+        contact_event_pending = false;
+        out_event = current_event;
+        return true;
+    }
+
 private:
     bool enabled = IMPACT_PHYSICS_ENABLED;
     bool debug_mode = IMPACT_DEBUG;
@@ -113,6 +121,7 @@ private:
     float current_deform_intensity = 0.0f;
     bool strike_impulse_applied = false;
     bool rebound_impulse_applied = false;
+    bool contact_event_pending = false;
 
     ImpactEvent current_event;
     ImpactConfig config;

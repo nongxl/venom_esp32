@@ -23,6 +23,7 @@ void ImpactPhysics::reset() {
     current_deform_intensity = 0.0f;
     strike_impulse_applied = false;
     rebound_impulse_applied = false;
+    contact_event_pending = false;
     current_event.active = false;
     for (int i = 0; i < SKELETON_NODE_COUNT; ++i) {
         node_deforms[i] = ImpactNodeDeform{};
@@ -72,6 +73,7 @@ bool ImpactPhysics::trigger(float dir_x, float dir_y, float contact_x, float con
 
     strike_impulse_applied = false;
     rebound_impulse_applied = false;
+    contact_event_pending = false;
     virtual_z = 1.0f;
     enterPhase(IMPACT_PREPARE);
     return true;
@@ -186,6 +188,7 @@ void ImpactPhysics::update(float dt, SkeletonSystem &skeleton, MetaballSystem *m
 
             if (phase_timer >= config.strike_dur) {
                 virtual_z = 0.0f;
+                contact_event_pending = true;
                 if (metaballs) {
                     metaballs->triggerJoltSpurt(skeleton, 0.9f * current_event.impulse);
                 }

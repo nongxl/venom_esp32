@@ -19,6 +19,7 @@
 #include "PreyBugSystem.h"
 #include "PredatorSystem.h"
 #include "ImpactPhysics.h"
+#include "CrackSystem.h"
 
 // ─────────────────────────────────────────────────────────────
 //  系统全局实例
@@ -41,6 +42,7 @@ static WebConfigPortal    portal;
 static PreyBugSystem      prey_bugs;
 static PredatorSystem     predator;
 static ImpactPhysics      impact_physics;
+static CrackSystem        crack_system;
 
 // IMU 低通滤波值
 static float imu_lpf_x = 0.0f;
@@ -896,6 +898,13 @@ void loop() {
     // 9.2 更新撞击物理状态机 (PREPARE -> CHARGING -> IMPACT -> COMPRESSION -> REBOUND -> SETTLE)
     impact_physics.update(dt, skeleton, &metaballs);
 
+    // 9.3 消费撞击接触事件，事件驱动生成程序化玻璃裂纹
+    ImpactEvent hit_ev;
+    if (impact_physics.checkAndConsumeContactEvent(hit_ev)) {
+        crack_system.onImpact(hit_ev);
+    }
+    crack_system.update(dt);
+
     // 10. 骨架动力学更新 (注入低频重音脉动、节拍鼓包与音乐听歌点头律动)
     float crawl_bx, crawl_by;
     ai.getCrawlBias(crawl_bx, crawl_by);
@@ -953,6 +962,7 @@ void loop() {
     renderer.render(skeleton, metaballs, eye, tentacles, ai, physiology,
                     voronoi, fluid_symbols, relationship, expression, v3_state, current_fps,
                     &prey_bugs, &predator);
+    crack_system.draw(canvas);
     impact_physics.drawDebug(canvas);
     canvas.pushSprite(0, 0);
 

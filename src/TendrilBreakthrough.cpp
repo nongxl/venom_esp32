@@ -65,8 +65,11 @@ void TendrilBreakthrough::update(float dt, const SkeletonSystem &skeleton, const
         trigger_cooldown = is_agitated ? 1.5f : 3.2f;
     }
 
-    float hx, hy;
-    skeleton.getHeadPos(hx, hy);
+    float cx, cy;
+    skeleton.getCenterPos(cx, cy);
+    // 从身体侧肩部伸出，避免从眼睛/头部正中长出
+    float root_x = cx - 12.0f;
+    float root_y = cy + 4.0f;
 
     for (int i = 0; i < MAX_BREAKTHROUGH_TENDRILS; ++i) {
         BreakthroughTendril &tb = tendrils[i];
@@ -129,8 +132,8 @@ void TendrilBreakthrough::update(float dt, const SkeletonSystem &skeleton, const
             float x, y;
             if (u < 0.45f) {
                 float k = u / 0.45f;
-                x = hx + (hole->cx - hx) * k;
-                y = hy + (hole->cy - hy) * k;
+                x = root_x + (hole->cx - root_x) * k;
+                y = root_y + (hole->cy - root_y) * k;
             } else {
                 float k = (u - 0.45f) / 0.55f;
                 float sway = std::sin(tb.wave_phase - u * 2.5f) * 4.5f * k * tb.reach_progress;
@@ -160,25 +163,21 @@ void TendrilBreakthrough::drawSegment(M5Canvas &canvas, float x0, float y0, floa
     float px1 = x1 + (z1 > 0.0f ? (x1 - 120.0f) * z1 * 0.06f : 0.0f);
     float py1 = y1 + (z1 > 0.0f ? (y1 - 67.5f) * z1 * 0.06f : 0.0f);
 
-    int r0 = std::max(1, (int)std::lround(base_r * scale0));
-    int r1 = std::max(1, (int)std::lround(base_r * scale1));
+    int thickness = std::max(3, (int)std::lround(base_r * 2.2f * (scale0 + scale1) * 0.5f));
 
     // 前景部分绘制偏移投影以强化屏幕前方空间感
     if (is_fg) {
-        int off = (int)(2.0f + std::max(0.0f, z1) * 3.0f);
+        int off_s = (int)(2.0f + std::max(0.0f, z1) * 3.0f);
         uint16_t shadow_col = canvas.color565(12, 14, 18);
-        canvas.drawLine((int)px0 + off, (int)py0 + off, (int)px1 + off, (int)py1 + off, shadow_col);
+        for (int off = -thickness / 2; off <= thickness / 2; ++off) {
+            canvas.drawLine((int)px0 + off + off_s, (int)py0 + off_s, (int)px1 + off + off_s, (int)py1 + off_s, shadow_col);
+        }
     }
 
-    uint16_t body_col = is_fg ? canvas.color565(18, 22, 28) : canvas.color565(10, 12, 16);
-    canvas.fillCircle((int)px0, (int)py0, r0, body_col);
-    canvas.fillCircle((int)px1, (int)py1, r1, body_col);
-    canvas.drawLine((int)px0, (int)py0, (int)px1, (int)py1, body_col);
-
-    // 前景液态高光
-    if (is_fg) {
-        uint16_t spec_col = canvas.color565(165, 185, 210);
-        canvas.drawLine((int)px0 - 1, (int)py0 - 1, (int)px1 - 1, (int)py1 - 1, spec_col);
+    // 与爬行大手完全一致的纯黑共生体核心色与粗壮绘制方式
+    for (int off = -thickness / 2; off <= thickness / 2; ++off) {
+        canvas.drawLine((int)px0 + off, (int)py0, (int)px1 + off, (int)py1, COLOR_VENOM_CORE);
+        canvas.drawLine((int)px0, (int)py0 + off, (int)px1, (int)py1 + off, COLOR_VENOM_CORE);
     }
 }
 
@@ -223,6 +222,31 @@ void TendrilBreakthrough::drawForeground(M5Canvas &canvas) const {
                 float ix = a.x + (b.x - a.x) * t;
                 float iy = a.y + (b.y - a.y) * t;
                 drawSegment(canvas, ix, iy, 0.0f, b.x, b.y, b.z, base_r, true);
+            }
+        }
+
+        // 在末端绘制与爬行大手完全一致的掌心肉垫与 3 根张开利爪
+        const BreakthroughNode &tip = tb.nodes[TENDRIL_SEGMENTS - 1];
+        const BreakthroughNode &prev = tb.nodes[TENDRIL_SEGMENTS - 2];
+        if (tip.z > 0.0f) {
+            float sc = std::min(1.65f, 1.0f + tip.z * 0.45f);
+            float tx = tip.x + (tip.x - 120.0f) * tip.z * 0.06f;
+            float ty = tip.y + (tip.y - 67.5f) * tip.z * 0.06f;
+            float spread = std::min(1.0f, tb.reach_progress * 1.2f);
+
+            int palm_r = (int)std::round((6.0f + spread * 2.5f) * sc);
+            canvas.fillCircle((int)tx, (int)ty, palm_r, COLOR_VENOM_CORE);
+
+            float base_ang = std::atan2(tip.y - prev.y, tip.x - prev.x);
+            float finger_len = (9.5f + spread * 7.5f) * sc;
+            for (int f = -1; f <= 1; ++f) {
+                float f_angle = base_ang + (float)f * (0.45f + 0.08f * std::sin(tb.wave_phase));
+                float fx = tx + std::cos(f_angle) * finger_len;
+                float fy = ty + std::sin(f_angle) * finger_len;
+                for (int off = -1; off <= 1; ++off) {
+                    canvas.drawLine((int)tx + off, (int)ty, (int)fx + off, (int)fy, COLOR_VENOM_CORE);
+                    canvas.drawLine((int)tx, (int)ty + off, (int)fx, (int)fy + off, COLOR_VENOM_CORE);
+                }
             }
         }
     }

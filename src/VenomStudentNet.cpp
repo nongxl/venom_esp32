@@ -38,6 +38,52 @@ bool VenomStudentNet::runSelfTest() {
     return (passed == VENOM_NUM_TEST_VECTORS);
 }
 
+#ifdef VENOM_NUM_MONOLOGUES
+static bool isMonologueAllowedForBehavior(int id, VenomBehavior beh) {
+    switch (beh) {
+        case VENOM_BEHAVIOR_STARTLED:
+            return (id >= 12 && id <= 15) || id == 39;
+        case VENOM_BEHAVIOR_WARNING:
+            return (id >= 4 && id <= 7) || (id >= 12 && id <= 15);
+        case VENOM_BEHAVIOR_HIDING:
+            return id == 39 || (id >= 12 && id <= 15) || (id >= 8 && id <= 11);
+        case VENOM_BEHAVIOR_SLEEP:
+            return (id >= 32 && id <= 35) || (id >= 8 && id <= 11);
+        case VENOM_BEHAVIOR_PROBE_HUNT:
+            return (id >= 20 && id <= 23) || (id >= 28 && id <= 31);
+        case VENOM_BEHAVIOR_PLAYFUL:
+            return (id >= 16 && id <= 19) || (id >= 24 && id <= 27) || (id >= 0 && id <= 3);
+        case VENOM_BEHAVIOR_APPROACH:
+            return id == 38 || (id >= 0 && id <= 3) || (id >= 28 && id <= 31);
+        case VENOM_BEHAVIOR_OBSERVE:
+        case VENOM_BEHAVIOR_PEEK:
+            return (id >= 28 && id <= 31) || (id >= 0 && id <= 3) || (id >= 8 && id <= 11);
+        case VENOM_BEHAVIOR_CRAWL:
+            return (id >= 28 && id <= 31) || (id >= 16 && id <= 27) || (id >= 0 && id <= 3);
+        case VENOM_BEHAVIOR_IDLE:
+        default:
+            return (id >= 8 && id <= 11) || (id >= 36 && id <= 38) || (id >= 32 && id <= 35);
+    }
+}
+
+static int fallbackMonologueForBehavior(VenomBehavior beh) {
+    switch (beh) {
+        case VENOM_BEHAVIOR_STARTLED:   return 15; // "突发剧震！进入应急防卫！"
+        case VENOM_BEHAVIOR_WARNING:    return 6;  // "警告！耐心值正在快速清零。"
+        case VENOM_BEHAVIOR_HIDING:     return 39; // "周围有点不对劲，先缩起来。"
+        case VENOM_BEHAVIOR_SLEEP:      return 33; // "能量见底，急需蜷缩充电。"
+        case VENOM_BEHAVIOR_PROBE_HUNT: return 20; // "发现小虫子…捕猎模式启动！"
+        case VENOM_BEHAVIOR_PLAYFUL:    return 24; // "这节拍不错，跟着一起摇摆。"
+        case VENOM_BEHAVIOR_APPROACH:   return 38; // "待在你身边，感觉很安心。"
+        case VENOM_BEHAVIOR_PEEK:       return 31; // "周围有新动静，悄悄探个头。"
+        case VENOM_BEHAVIOR_OBSERVE:    return 29; // "盯紧点，这里面肯定有秘密。"
+        case VENOM_BEHAVIOR_CRAWL:      return 30; // "好奇心爆棚，让我凑近看看。"
+        case VENOM_BEHAVIOR_IDLE:
+        default:                        return 10; // "嗯，知道了，继续保持安静。"
+    }
+}
+#endif
+
 const VenomStudentOutput& VenomStudentNet::infer(const VenomStudentInput &in) {
     float x_raw[VENOM_INPUT_DIM];
     for (int i = 0; i < VENOM_INPUT_DIM; ++i) {
@@ -81,11 +127,23 @@ const VenomStudentOutput& VenomStudentNet::infer(const VenomStudentInput &in) {
     int out_mon_top3[3] = {0, 1, 2};
 #ifdef VENOM_NUM_MONOLOGUES
     venom_student_infer_with_monologue(x_raw, &out_emo, &out_des, &out_beh, last_output.action_params, out_mon_top3);
-    int chosen_mon = out_mon_top3[0];
-    if (last_output.valid && chosen_mon == last_output.monologue_id) {
-        chosen_mon = (out_mon_top3[1] != last_output.monologue_id) ? out_mon_top3[1] : out_mon_top3[2];
+    VenomBehavior pred_beh = (VenomBehavior)out_beh;
+    int chosen_mon = -1;
+    // 1. 优先从 Top-3 中选出既通过行为门控、又与上一句不重复的独白
+    for (int k = 0; k < 3; ++k) {
+        int cand = out_mon_top3[k];
+        if (cand >= 0 && cand < VENOM_NUM_MONOLOGUES && isMonologueAllowedForBehavior(cand, pred_beh)) {
+            if (!last_output.valid || cand != last_output.monologue_id) {
+                chosen_mon = cand;
+                break;
+            }
+            if (chosen_mon == -1) chosen_mon = cand;
+        }
     }
-    if (chosen_mon < 0 || chosen_mon >= VENOM_NUM_MONOLOGUES) chosen_mon = 0;
+    // 2. 若 Top-3 均不匹配当前行为，则回退到该行为专属的安全独白
+    if (chosen_mon < 0 || chosen_mon >= VENOM_NUM_MONOLOGUES) {
+        chosen_mon = fallbackMonologueForBehavior(pred_beh);
+    }
     last_output.monologue_id = chosen_mon;
     for (int k = 0; k < 3; ++k) last_output.monologue_top3[k] = out_mon_top3[k];
     last_output.monologue_text = VENOM_MONOLOGUE_TEXTS[chosen_mon];

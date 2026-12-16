@@ -78,7 +78,20 @@ const VenomStudentOutput& VenomStudentNet::infer(const VenomStudentInput &in) {
     }
 
     int out_emo = 0, out_des = 0, out_beh = 0;
+    int out_mon_top3[3] = {0, 1, 2};
+#ifdef VENOM_NUM_MONOLOGUES
+    venom_student_infer_with_monologue(x_raw, &out_emo, &out_des, &out_beh, last_output.action_params, out_mon_top3);
+    int chosen_mon = out_mon_top3[0];
+    if (last_output.valid && chosen_mon == last_output.monologue_id) {
+        chosen_mon = (out_mon_top3[1] != last_output.monologue_id) ? out_mon_top3[1] : out_mon_top3[2];
+    }
+    if (chosen_mon < 0 || chosen_mon >= VENOM_NUM_MONOLOGUES) chosen_mon = 0;
+    last_output.monologue_id = chosen_mon;
+    for (int k = 0; k < 3; ++k) last_output.monologue_top3[k] = out_mon_top3[k];
+    last_output.monologue_text = VENOM_MONOLOGUE_TEXTS[chosen_mon];
+#else
     venom_student_infer(x_raw, &out_emo, &out_des, &out_beh, last_output.action_params);
+#endif
 
     last_output.emotion  = (VenomEmotionalState)out_emo;
     last_output.desire   = (VenomDesire)out_des;

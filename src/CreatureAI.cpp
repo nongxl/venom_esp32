@@ -377,7 +377,10 @@ void CreatureAI::enterState(CreatureState new_state, TentacleRenderer *tentacles
 
         case STATE_STARTLED:
             state_duration = 1.0f;
-            startle_energy = 1.0f;
+            if (startle_energy < 0.5f) {
+                startle_energy = 1.0f;
+                neural_core.applyMotorImpulse((rand() % 60 - 30) * 0.04f, -1.2f, 1.0f);
+            }
             crawl_force_x = 0.0f;
             crawl_force_y = 0.0f;
             break;
@@ -1467,6 +1470,7 @@ void CreatureAI::update(float dt, SkeletonSystem &skeleton, MetaballSystem &meta
         mi.spring_stiffness_mod += ((0.7f + stu.action_params[VENOM_PARAM_TENSION] * 0.8f) - mi.spring_stiffness_mod) * blend;
         mi.eye_attention       += (stu.action_params[VENOM_PARAM_EYE_FOCUS] - mi.eye_attention) * blend;
         mi.instability         += (stu.action_params[VENOM_PARAM_SURFACE_INSTABILITY] - mi.instability) * blend;
+        mi.impulse_strength    += (stu.action_params[VENOM_PARAM_IMPULSE_STRENGTH] * 1.5f - mi.impulse_strength) * blend;
 
         // 高 speed 运动施加额外体力消耗与疲劳累积
         if (stu_speed > 0.30f && !isSleeping()) {

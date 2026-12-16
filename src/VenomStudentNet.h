@@ -7,6 +7,9 @@ struct VenomStudentOutput {
     VenomEmotionalState emotion = VENOM_EMOTION_CALM;
     VenomDesire desire          = VENOM_DESIRE_OBSERVE;
     VenomBehavior behavior      = VENOM_BEHAVIOR_OBSERVE;
+    int monologue_id            = 0;
+    int monologue_top3[3]       = {0, 1, 2};
+    const char* monologue_text  = nullptr;
     float action_params[VENOM_NUM_ACTION_PARAMS] = {
         0.35f, // speed
         0.25f, // tension

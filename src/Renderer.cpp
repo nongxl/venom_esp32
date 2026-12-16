@@ -298,8 +298,7 @@ void Renderer::renderHUD(const CreatureAI &ai, const PhysiologySystem &physiolog
     canvas->setCursor(6, 34);
     canvas->print(hud_line4_int);
 
-    // 动态打字机心声涌现面板
-    renderMindEchoPanel();
+    // 动态打字机心声涌现面板已移至 Renderer::render() 独立渲染
 }
 
 static const char* getMiniBar(float val) {
@@ -408,6 +407,11 @@ void Renderer::render(const SkeletonSystem &skeleton, const MetaballSystem &meta
         renderNeuralHUD(ai, fps);
     } else if (hud_mode == 2) {
         renderHUD(ai, physiology, relationship, expression, v3_state, fps);
+    }
+
+    // 仅在开启 HUD (Mode 1 / Mode 2) 时渲染动态打字机心声涌现面板，Mode 0 保持纯粹无文字沉浸感
+    if (hud_mode != 0) {
+        renderMindEchoPanel();
     }
 }
 

@@ -520,8 +520,9 @@ void loop() {
             portal.stop();
             Serial.println(">>> [Portal] BtnA pressed: Exited WebConfigPortal.");
         } else {
-            // 正常状态下按 BtnA，轻戳触碰毒液引发生理应激微震
+            // 正常状态下按 BtnA，注入高压力/低舒适刺激，由小模型自然决策是否暴躁撞玻璃
             ai.triggerJolt(skeleton, metaballs, 1.2f);
+            ai.triggerAgitationStimulus(physiology, skeleton, tentacles);
             haptics.trigger(HAPTIC_JOLT_DOUBLE);
         }
     }
@@ -775,6 +776,11 @@ void loop() {
             }
         } else if (cmd.equalsIgnoreCase("theme")) {
             renderer.nextTheme();
+        } else if (cmd.equalsIgnoreCase("crack")) {
+            float hx, hy; skeleton.getHeadPos(hx, hy);
+            renderer.triggerGlassImpact(hx, hy);
+            haptics.trigger(HAPTIC_SPLAT);
+            metaballs.triggerSpikeBurst(8, 1.5f);
         }
     }
 
@@ -849,6 +855,14 @@ void loop() {
     // 9. AI 行为状态机更新 (注入猎物注视感知与流体墨迹符号系统)
     ai.updateSensors(raw_ax, raw_ay, raw_az, physiology, btn_a_pressed, &skeleton, &tentacles);
     ai.update(dt, skeleton, metaballs, tentacles, physiology, relationship, expression, v3_state, &prey_bugs, &fluid_symbols);
+
+    // 9.1 暴躁撞击屏幕玻璃破裂事件消费 (Stage 1 -> 2 -> 3 破洞 + 触手穿出)
+    float glass_hx, glass_hy;
+    if (ai.checkAndConsumeGlassImpactEvent(glass_hx, glass_hy)) {
+        renderer.triggerGlassImpact(glass_hx, glass_hy);
+        haptics.trigger(HAPTIC_SPLAT);
+        metaballs.triggerSpikeBurst(8, 1.5f);
+    }
 
     // 10. 骨架动力学更新 (注入低频重音脉动、节拍鼓包与音乐听歌点头律动)
     float crawl_bx, crawl_by;

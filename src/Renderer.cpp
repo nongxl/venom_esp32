@@ -372,6 +372,182 @@ void Renderer::renderNeuralHUD(const CreatureAI &ai, float fps) {
     canvas->setCursor(6, 34);  canvas->print(hud_line4_int);
 }
 
+void Renderer::triggerGlassImpact(float impact_x, float impact_y) {
+    if (glass_crack_stage == 0) {
+        glass_crack_x = std::max(36.0f, std::min((float)SCREEN_W - 36.0f, impact_x));
+        glass_crack_y = std::max(28.0f, std::min((float)SCREEN_H - 28.0f, impact_y));
+        glass_crack_seed = (uint32_t)millis() ^ 0x9E3779B9;
+    }
+    if (glass_crack_stage < 3) {
+        glass_crack_stage++;
+    }
+    glass_heal_timer = (glass_crack_stage == 3) ? 26.0f : 18.0f;
+    glass_flash_timer = 0.14f;
+    Serial.printf("[Renderer] Glass Impact! stage=%d at (%.1f, %.1f)\n",
+                  glass_crack_stage, glass_crack_x, glass_crack_y);
+}
+
+void Renderer::updateGlassCrack(float dt) {
+    if (glass_crack_stage == 0) return;
+
+    if (glass_flash_timer > 0.0f) {
+        glass_flash_timer = std::max(0.0f, glass_flash_timer - dt);
+    }
+    tentacle_break_phase += dt * 4.2f;
+
+    glass_heal_timer -= dt;
+    if (glass_heal_timer <= 0.0f) {
+        glass_crack_stage--;
+        if (glass_crack_stage > 0) {
+            glass_heal_timer = 8.0f;
+        }
+    }
+}
+
+void Renderer::renderGlassCrackAndBreakthrough(const SkeletonSystem &skeleton) {
+    if (glass_crack_stage <= 0 || !canvas) return;
+
+    float cx = glass_crack_x;
+    float cy = glass_crack_y;
+
+    // 撞击瞬间轻微白青色闪光
+    uint16_t main_col = (glass_flash_timer > 0.0f) ? 0xFFFF : 0xDEFB; // 亮白/冰蓝白
+    uint16_t sub_col  = (glass_flash_timer > 0.0f) ? 0x9FFF : 0x7BEF; // 青色/浅灰
+
+    // 基于固定种子生成可复现的放射状裂纹
+    static const int NUM_RAYS = 10;
+    int active_rays = (glass_crack_stage == 1) ? 5 : NUM_RAYS;
+    float max_len = (glass_crack_stage == 1) ? 26.0f : ((glass_crack_stage == 2) ? 54.0f : 82.0f);
+
+    uint32_t rng = glass_crack_seed;
+    auto nextRand = [&rng]() -> float {
+        rng = rng * 1664525u + 1013904223u;
+        return (float)((rng >> 16) & 0xFFFF) / 65535.0f;
+    };
+
+    float ray_angles[NUM_RAYS];
+    float ray_lens[NUM_RAYS];
+    for (int i = 0; i < NUM_RAYS; ++i) {
+        ray_angles[i] = (i * 6.28318f / NUM_RAYS) + (nextRand() - 0.5f) * 0.42f;
+        ray_lens[i]   = max_len * (0.55f + 0.45f * nextRand());
+    }
+
+    // 1. 绘制放射状折线裂纹与二级分叉
+    for (int i = 0; i < active_rays; ++i) {
+        float ang = ray_angles[i];
+        float len = ray_lens[i];
+        float px = cx;
+        float py = cy;
+        int segs = (glass_crack_stage == 1) ? 2 : 3;
+        for (int s = 1; s <= segs; ++s) {
+            float frac = (float)s / (float)segs;
+            float jitter_ang = ang + (nextRand() - 0.5f) * 0.35f;
+            float nx = cx + std::cos(jitter_ang) * len * frac;
+            float ny = cy + std::sin(jitter_ang) * len * frac;
+            canvas->drawLine((int)px, (int)py, (int)nx, (int)ny, (s == 1) ? main_col : sub_col);
+
+            // Stage 2+ 绘制二级分叉裂纹
+            if (glass_crack_stage >= 2 && s >= 2 && nextRand() > 0.35f) {
+                float b_ang = jitter_ang + ((nextRand() > 0.5f) ? 0.55f : -0.55f);
+                float b_len = len * 0.32f;
+                canvas->drawLine((int)nx, (int)ny,
+                                 (int)(nx + std::cos(b_ang) * b_len),
+                                 (int)(ny + std::sin(b_ang) * b_len), sub_col);
+            }
+            px = nx;
+            py = ny;
+        }
+    }
+
+    // 2. Stage 2+ 绘制同心蜘蛛网碎裂环
+    if (glass_crack_stage >= 2) {
+        int ring_count = (glass_crack_stage == 2) ? 1 : 2;
+        for (int r = 1; r <= ring_count; ++r) {
+            float rad = 11.0f * r + 4.0f;
+            for (int i = 0; i < active_rays; ++i) {
+                int j = (i + 1) % active_rays;
+                float x1 = cx + std::cos(ray_angles[i]) * rad;
+                float y1 = cy + std::sin(ray_angles[i]) * rad;
+                float x2 = cx + std::cos(ray_angles[j]) * rad;
+                float y2 = cy + std::sin(ray_angles[j]) * rad;
+                canvas->drawLine((int)x1, (int)y1, (int)x2, (int)y2, sub_col);
+            }
+        }
+    }
+
+    // 3. Stage 3：中心破洞 + 触手穿出破洞效果！
+    if (glass_crack_stage >= 3) {
+        const float hole_r = 14.0f;
+        // 绘制不规则锯齿黑色破洞核心（10 边形）
+        int poly_x[NUM_RAYS];
+        int poly_y[NUM_RAYS];
+        for (int i = 0; i < NUM_RAYS; ++i) {
+            float r_jagged = hole_r * (0.78f + 0.38f * nextRand());
+            poly_x[i] = (int)(cx + std::cos(ray_angles[i]) * r_jagged);
+            poly_y[i] = (int)(cy + std::sin(ray_angles[i]) * r_jagged);
+        }
+        for (int i = 0; i < NUM_RAYS; ++i) {
+            int j = (i + 1) % NUM_RAYS;
+            canvas->fillTriangle((int)cx, (int)cy, poly_x[i], poly_y[i], poly_x[j], poly_y[j], COLOR_INK_BLACK);
+        }
+
+        // 从破洞中穿出的 2 条粗壮毒液触手（前景图层，直接压在破洞之上）
+        float hx, hy;
+        skeleton.getHeadPos(hx, hy);
+        float base_dir_x = (hx < cx) ? 1.0f : -1.0f;
+
+        for (int t = 0; t < 2; ++t) {
+            float phase = tentacle_break_phase + t * 2.1f;
+            float reach = (t == 0) ? 38.0f : 26.0f;
+            float base_ang = (t == 0)
+                ? (base_dir_x * 0.35f + std::sin(phase) * 0.38f - 0.35f)
+                : (-base_dir_x * 0.85f + std::cos(phase * 0.8f) * 0.30f + 0.45f);
+
+            float sx = cx + std::cos(base_ang) * 3.0f;
+            float sy = cy + std::sin(base_ang) * 3.0f;
+            const int segs = 8;
+            float prev_x = sx;
+            float prev_y = sy;
+
+            for (int s = 1; s <= segs; ++s) {
+                float frac = (float)s / (float)segs;
+                float curl = std::sin(phase - frac * 2.6f) * (0.45f * frac);
+                float cur_ang = base_ang + curl;
+                float step_r = (reach / segs);
+                float nx = prev_x + std::cos(cur_ang) * step_r;
+                float ny = prev_y + std::sin(cur_ang) * step_r;
+                int thick = std::max(1, (int)((1.0f - frac * 0.72f) * ((t == 0) ? 5.5f : 4.2f)));
+
+                // 触手主体 + 边缘反光高光
+                for (int w = -thick; w <= thick; ++w) {
+                    canvas->drawLine((int)prev_x, (int)prev_y + w, (int)nx, (int)ny + w, COLOR_INK_BLACK);
+                }
+                if (s >= 2 && s <= segs - 1) {
+                    canvas->drawLine((int)prev_x, (int)prev_y - thick + 1, (int)nx, (int)ny - thick + 1, COLOR_INK_GLOW);
+                }
+
+                // 触手末端三指尖爪
+                if (s == segs) {
+                    for (int c = -1; c <= 1; ++c) {
+                        float ca = cur_ang + c * 0.42f;
+                        canvas->drawLine((int)nx, (int)ny,
+                                         (int)(nx + std::cos(ca) * 6.0f),
+                                         (int)(ny + std::sin(ca) * 6.0f), COLOR_INK_BLACK);
+                    }
+                }
+                prev_x = nx;
+                prev_y = ny;
+            }
+        }
+
+        // 在破洞外沿重绘锯齿状玻璃碎茬白边，营造“触手从破洞内部穿出”的遮挡层次
+        for (int i = 0; i < NUM_RAYS; ++i) {
+            int j = (i + 1) % NUM_RAYS;
+            canvas->drawLine(poly_x[i], poly_y[i], poly_x[j], poly_y[j], main_col);
+        }
+    }
+}
+
 void Renderer::render(const SkeletonSystem &skeleton, const MetaballSystem &metaballs,
                     const EyeSystem &eye, const TentacleRenderer &tentacles,
                     const CreatureAI &ai, const PhysiologySystem &physiology,
@@ -384,6 +560,7 @@ void Renderer::render(const SkeletonSystem &skeleton, const MetaballSystem &meta
 
     float dt = (fps > 5.0f) ? (1.0f / fps) : 0.033f;
     updateMindEchoLifecycle(dt, v3_state);
+    updateGlassCrack(dt);
 
     // 清屏与背景
     canvas->fillSprite(getBackgroundColor());
@@ -402,6 +579,9 @@ void Renderer::render(const SkeletonSystem &skeleton, const MetaballSystem &meta
         predator->draw(*canvas);
     }
     eye.draw(*canvas, physiology);
+
+    // 暴躁撞击玻璃裂纹、破洞及穿出破洞的触手（置于前景之上、HUD之下）
+    renderGlassCrackAndBreakthrough(skeleton);
 
     if (hud_mode == 1) {
         renderNeuralHUD(ai, fps);

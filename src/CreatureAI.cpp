@@ -165,6 +165,11 @@ CreatureState CreatureAI::resolveStudentBehaviorToSkill(VenomBehavior beh, Creat
             return STATE_PEEK;
         case VENOM_BEHAVIOR_STARTLED:
         case VENOM_BEHAVIOR_WARNING:
+            if (beh == VENOM_BEHAVIOR_WARNING) {
+                glass_impact_pending = true;
+                glass_impact_x = hx;
+                glass_impact_y = hy;
+            }
             return STATE_STARTLED;
         case VENOM_BEHAVIOR_SLEEP:
             if (near_ceiling) return STATE_BAT_HANG;
@@ -584,6 +589,36 @@ void CreatureAI::triggerJolt(SkeletonSystem &skeleton, MetaballSystem &metaballs
     metaballs.triggerJoltSpurt(skeleton, intensity);
     skeleton.applyImpulse((rand() % 80 - 40) * 0.1f, -3.2f * intensity);
     enterState(STATE_JOLTING);
+}
+
+void CreatureAI::triggerAgitationStimulus(PhysiologySystem &phys, SkeletonSystem &skeleton, TentacleRenderer &tentacles) {
+    // 注入高压力、低舒适度并清除习惯化阻尼，由小模型自然决策暴躁/警告/撞玻璃行为
+    phys.setStress(std::min(1.0f, phys.getStress() + 0.35f));
+    phys.setComfort(std::max(0.0f, phys.getComfort() - 0.30f));
+    phys.forceEmotionUpdate();
+
+    DriveState &dr = neural_core.getMutableDrives();
+    dr.threat      = std::min(1.0f, dr.threat + 0.38f);
+    dr.arousal     = std::min(1.0f, dr.arousal + 0.35f);
+    dr.comfort     = std::max(0.0f, dr.comfort - 0.30f);
+    dr.habituation = 0.0f;
+
+    recent_interaction = VENOM_INTERACTION_MULTI_TAP_IRRITATE;
+    recent_interaction_timer = 6.0f;
+    time_since_last_action = 0.0f;
+    interaction_wake_timer = 40.0f;
+
+    float hx, hy;
+    skeleton.getHeadPos(hx, hy);
+    runStudentInference(phys);
+    const VenomStudentOutput &out = student_net.getLastOutput();
+    if (out.valid) {
+        CreatureState next_st = resolveStudentBehaviorToSkill(out.behavior, current_state, hx, hy, phys);
+        enterState(next_st, &tentacles, &skeleton, hx, hy);
+        Serial.printf("[BtnA Agitation -> StudentNet] stress=%.2f threat=%.2f -> emo=%s beh=%s state=%s\n",
+                      phys.getStress(), dr.threat,
+                      VENOM_EMOTION_NAMES[out.emotion], VENOM_BEHAVIOR_NAMES[out.behavior], getStateName());
+    }
 }
 
 void CreatureAI::triggerInteraction(SkeletonSystem *skeleton, TentacleRenderer *tentacles) {
@@ -1726,8 +1761,11 @@ void CreatureAI::handleMultiTapIrritate(FluidSymbolSystem &symbols, ExpressionLa
         return;
     }
 
-    // 仅在完全未习惯化（初次连续敲击）且威胁感明显时，才偶尔喷出一次感叹号警告
+    // 仅在完全未习惯化（初次连续敲击）且威胁感明显时，猛撞屏幕玻璃并喷出感叹号警告
     if (dr.threat > 0.45f && (rand() % 100) < 60) {
+        glass_impact_pending = true;
+        glass_impact_x = hx;
+        glass_impact_y = hy;
         neural_core.triggerSuddenMotion(0.65f);
         phys.applyStimulus(0.70f, 0.70f);
         expr.triggerExpression(EXPR_WARNING, 3.5f);

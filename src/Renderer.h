@@ -51,6 +51,10 @@ public:
     // 触发心声打字机涌现
     void triggerMindEcho(const char *custom_text = nullptr);
 
+    // 暴躁撞击玻璃裂纹与破洞穿屏特效 (Stage 0..3)
+    void triggerGlassImpact(float impact_x, float impact_y);
+    int getGlassCrackStage() const { return glass_crack_stage; }
+
 private:
     M5Canvas *canvas = nullptr;
     BackgroundTheme current_theme = THEME_DESIGN_BLUE;
@@ -73,6 +77,17 @@ private:
 
     void updateMindEchoLifecycle(float dt, const ConsciousnessStateV3 &v3_state);
     void renderMindEchoPanel();
+    void updateGlassCrack(float dt);
+    void renderGlassCrackAndBreakthrough(const SkeletonSystem &skeleton);
+
+    // 玻璃破裂与破洞触手状态
+    int   glass_crack_stage = 0;       // 0: 完好, 1: 细裂纹, 2: 龟裂网, 3: 破洞+触手穿出
+    float glass_crack_x = 120.0f;
+    float glass_crack_y = 67.0f;
+    float glass_heal_timer = 0.0f;     // 自愈倒计时
+    float glass_flash_timer = 0.0f;    // 撞击瞬间白光闪烁
+    float tentacle_break_phase = 0.0f; // 破洞触手扭动相位
+    uint32_t glass_crack_seed = 1337;
 
     // HUD 数据面板视觉刷新节流与显示缓冲 (每 350ms 刷新一次，彻底消灭高频跳字)
     unsigned long last_hud_refresh_ms = 0;

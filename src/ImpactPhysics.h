@@ -27,6 +27,15 @@ enum ImpactPhase {
     IMPACT_SETTLE
 };
 
+// 碰撞表面类型（Phase 3 边缘撞击扩展）
+enum ImpactSurface {
+    FRONT_SURFACE = 0,
+    LEFT_EDGE,
+    RIGHT_EDGE,
+    TOP_EDGE,
+    BOTTOM_EDGE
+};
+
 // 虚拟屏幕碰撞事件
 struct ImpactEvent {
     float dir_x = 0.0f;
@@ -37,6 +46,7 @@ struct ImpactEvent {
     float impulse = 0.0f;
     float contact_radius = 48.0f;
     float compression = 0.0f;
+    ImpactSurface surface = FRONT_SURFACE;
 
     bool active = false;
 };

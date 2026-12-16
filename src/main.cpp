@@ -20,6 +20,7 @@
 #include "PredatorSystem.h"
 #include "ImpactPhysics.h"
 #include "CrackSystem.h"
+#include "DisplayGlitch.h"
 
 // ─────────────────────────────────────────────────────────────
 //  系统全局实例
@@ -43,6 +44,7 @@ static PreyBugSystem      prey_bugs;
 static PredatorSystem     predator;
 static ImpactPhysics      impact_physics;
 static CrackSystem        crack_system;
+static DisplayGlitch      display_glitch;
 
 // IMU 低通滤波值
 static float imu_lpf_x = 0.0f;
@@ -898,12 +900,14 @@ void loop() {
     // 9.2 更新撞击物理状态机 (PREPARE -> CHARGING -> IMPACT -> COMPRESSION -> REBOUND -> SETTLE)
     impact_physics.update(dt, skeleton, &metaballs);
 
-    // 9.3 消费撞击接触事件，事件驱动生成程序化玻璃裂纹
+    // 9.3 消费撞击接触事件，事件驱动生成程序化玻璃裂纹与显示器故障
     ImpactEvent hit_ev;
     if (impact_physics.checkAndConsumeContactEvent(hit_ev)) {
         crack_system.onImpact(hit_ev);
+        display_glitch.trigger(hit_ev);
     }
     crack_system.update(dt);
+    display_glitch.update(dt);
 
     // 10. 骨架动力学更新 (注入低频重音脉动、节拍鼓包与音乐听歌点头律动)
     float crawl_bx, crawl_by;
@@ -938,6 +942,15 @@ void loop() {
                 float sp_vy = ((rand() % 80) - 40) * 0.08f;
                 metaballs.spawnDroplet(hit_x + sp_vx * 2.0f, hit_y + sp_vy * 2.0f, sp_vx, sp_vy, 2.5f, true);
             }
+            // 边缘高速撞击同步触发 Display Glitch
+            ImpactSurface edge = FRONT_SURFACE;
+            if (hit_x <= 24.0f) edge = LEFT_EDGE;
+            else if (hit_x >= (float)SCREEN_W - 24.0f) edge = RIGHT_EDGE;
+            else if (hit_y <= 20.0f) edge = TOP_EDGE;
+            else if (hit_y >= (float)SCREEN_H - 20.0f) edge = BOTTOM_EDGE;
+            if (edge != FRONT_SURFACE) {
+                display_glitch.triggerEdge(edge, (int16_t)hit_x, (int16_t)hit_y, std::min(1.8f, imp_spd / 90.0f));
+            }
         }
     }
 
@@ -963,6 +976,7 @@ void loop() {
                     voronoi, fluid_symbols, relationship, expression, v3_state, current_fps,
                     &prey_bugs, &predator);
     crack_system.draw(canvas);
+    display_glitch.apply(canvas);
     impact_physics.drawDebug(canvas);
     canvas.pushSprite(0, 0);
 

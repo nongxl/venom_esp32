@@ -69,6 +69,14 @@ bool ImpactPhysics::trigger(float dir_x, float dir_y, float contact_x, float con
     current_event.impulse = std::max(0.4f, std::min(2.0f, impulse_strength));
     current_event.contact_radius = config.base_contact_radius * (0.85f + 0.30f * current_event.impulse);
     current_event.compression = 0.0f;
+
+    // 判定碰撞表面类型
+    if (current_event.contact_x <= 24.0f) current_event.surface = LEFT_EDGE;
+    else if (current_event.contact_x >= (float)SCREEN_W - 24.0f) current_event.surface = RIGHT_EDGE;
+    else if (current_event.contact_y <= 20.0f) current_event.surface = TOP_EDGE;
+    else if (current_event.contact_y >= (float)SCREEN_H - 20.0f) current_event.surface = BOTTOM_EDGE;
+    else current_event.surface = FRONT_SURFACE;
+
     current_event.active = true;
 
     strike_impulse_applied = false;

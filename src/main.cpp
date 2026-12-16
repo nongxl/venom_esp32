@@ -537,17 +537,15 @@ void loop() {
             ai.triggerAgitationStimulus(physiology, skeleton, tentacles);
             haptics.trigger(HAPTIC_JOLT_DOUBLE);
 
-            float hx, hy, cx, cy;
-            skeleton.getHeadPos(hx, hy);
+            float cx, cy;
             skeleton.getCenterPos(cx, cy);
-            float dx = hx - cx;
-            float dy = hy - cy;
-            if (std::abs(dx) < 1.0f && std::abs(dy) < 1.0f) {
-                dx = 0.0f;
-                dy = -1.0f;
-            }
-            if (impact_physics.trigger(dx, dy, hx, hy, 1.25f)) {
-                Serial.printf(">>> [ImpactPhysics] Triggered by BtnA! target=(%.1f, %.1f)\n", hx, hy);
+            // 测试撞击目标点设为屏幕中上方，确保有足够冲刺与形变空间
+            float target_x = 120.0f;
+            float target_y = 42.0f;
+            float dx = target_x - cx;
+            float dy = target_y - cy;
+            if (impact_physics.trigger(dx, dy, target_x, target_y, 1.4f)) {
+                Serial.printf(">>> [ImpactPhysics] Triggered by BtnA! target=(%.1f, %.1f)\n", target_x, target_y);
             }
         }
     }

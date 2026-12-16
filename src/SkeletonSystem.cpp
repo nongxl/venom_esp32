@@ -777,7 +777,7 @@ void SkeletonSystem::update(float dt, float gravity_x, float gravity_y,
             }
         }
 
-        if (is_peeking) {
+        if (is_peeking && !(impact && impact->isActive())) {
             // 暗中观察潜伏时保持紧凑圆润头尖，绝不被压成飞碟
             flat_x = 1.0f;
             flat_y = 1.0f;

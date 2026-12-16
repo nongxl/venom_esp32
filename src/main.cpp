@@ -957,23 +957,11 @@ void loop() {
             haptics.trigger(HAPTIC_SPLAT);
             // 瞬间向外爆射 6 根应力尖刺
             metaballs.triggerSpikeBurst(6, 1.35f);
-            // 飞溅 3 颗微小黏液滴
+            // 飞溅 3 颗微小黏液滴（日常甩动/爬行撞壁仅保留软泥粘壁反馈，不触发屏幕花屏或破裂）
             for (int k = 0; k < 3; ++k) {
                 float sp_vx = ((rand() % 80) - 40) * 0.08f;
                 float sp_vy = ((rand() % 80) - 40) * 0.08f;
                 metaballs.spawnDroplet(hit_x + sp_vx * 2.0f, hit_y + sp_vy * 2.0f, sp_vx, sp_vy, 2.5f, true);
-            }
-            // 边缘高速撞击同步触发 Display Glitch（阈值由 config.h 控制）
-            if (imp_spd >= GLITCH_EDGE_SPEED_THRESHOLD) {
-                ImpactSurface edge = FRONT_SURFACE;
-                if (hit_x <= 24.0f) edge = LEFT_EDGE;
-                else if (hit_x >= (float)SCREEN_W - 24.0f) edge = RIGHT_EDGE;
-                else if (hit_y <= 20.0f) edge = TOP_EDGE;
-                else if (hit_y >= (float)SCREEN_H - 20.0f) edge = BOTTOM_EDGE;
-                if (edge != FRONT_SURFACE) {
-                    float glitch_str = std::max(0.4f, std::min(2.0f, (imp_spd - (GLITCH_EDGE_SPEED_THRESHOLD - 20.0f)) / 70.0f));
-                    display_glitch.triggerEdge(edge, (int16_t)hit_x, (int16_t)hit_y, glitch_str);
-                }
             }
         }
     }

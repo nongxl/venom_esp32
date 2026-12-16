@@ -846,13 +846,18 @@ void loop() {
     if (v3_state.has_new_update) {
         relationship.applyDeltas(v3_state.trust_delta, v3_state.resentment_delta, v3_state.social_openness);
     }
+    static char last_student_notes[160] = "";
     int mon_id = -1;
     const char *mon_text = nullptr;
     if (ai.getMutableStudentNet().consumeMonologue(mon_id, mon_text)) {
-        strncpy(v3_state.notes, mon_text, sizeof(v3_state.notes) - 1);
-        v3_state.notes[sizeof(v3_state.notes) - 1] = '\0';
+        strncpy(last_student_notes, mon_text, sizeof(last_student_notes) - 1);
+        last_student_notes[sizeof(last_student_notes) - 1] = '\0';
         v3_state.has_new_update = true;
         Serial.printf("[StudentNet Monologue #%d] \"%s\"\n", mon_id, mon_text);
+    }
+    if (last_student_notes[0] != '\0') {
+        strncpy(v3_state.notes, last_student_notes, sizeof(v3_state.notes) - 1);
+        v3_state.notes[sizeof(v3_state.notes) - 1] = '\0';
     }
 
     // 6. 生理与关系系统更新
